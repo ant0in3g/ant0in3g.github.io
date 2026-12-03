@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du palais à la p-value — R Lab | Antoine Géré</title>
+<meta name="description" content="Travaux dirigés : analyser des tests sensoriels avec R (test triangulaire, duo-trio, préférence, intensité, classement) : test binomial, p-value, d-prime, ANOVA, test de Friedman. ISTOM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<style>
+  .lead{font-size:1.05rem}
+  ol.qs{counter-reset:q;list-style:none;padding:0;margin:0}
+  ol.qs>li{counter-increment:q;position:relative;padding-left:40px;margin:26px 0;}
+  ol.qs>li::before{content:counter(q);position:absolute;left:0;top:-2px;width:27px;height:27px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:.8rem;font-weight:600;color:#fff;background:var(--accent);border-radius:50%}
+  ol.qs>li>.qt{font-weight:600;color:var(--ink)}
+  ol.sub{list-style:lower-alpha;padding-left:20px;margin:8px 0}
+  ol.sub>li{margin:7px 0}
+  .rcode{position:relative;margin:14px 0}
+  .rcode::before{content:"R";position:absolute;top:0;right:0;font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.12em;color:#fff;background:var(--accent);padding:2px 9px;border-radius:0 10px 0 8px;z-index:1}
+  .rcode pre{margin:0}
+  .lecture{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;padding:12px 18px;margin:14px 0;font-size:.92rem}
+  .lecture .lab{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:5px}
+  .lecture p{margin:0 0 6px}.lecture p:last-child{margin:0}
+  .controle{display:flex;gap:10px;align-items:flex-start;background:rgba(31,143,90,.09);border:1px solid rgba(31,143,90,.32);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:.9rem}
+  .controle .chk{color:#1f8f5a;font-weight:700;flex:none}
+  .controle .lab{font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:#1f8f5a;display:block;margin-bottom:2px}
+  .databox{display:flex;gap:14px;align-items:center;border:1px dashed var(--accent);border-radius:10px;padding:13px 18px;margin:18px 0;background:var(--accent-soft)}
+  .databox .di{font-size:1.5rem;flex:none;line-height:1}
+  .databox .dmeta{font-size:.72rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:2px}
+  .mode{border-left:3px solid var(--line);background:var(--card);border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0;font-size:.9rem}
+  .mode .lab{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+  .mode ul,.lecture ul,.lecture ol{margin:6px 0 0;padding-left:20px}
+  .mono{font-family:'IBM Plex Mono',monospace;font-size:.92em}
+  .part{font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:34px 0 -6px}
+  figure.svgfig{margin:20px auto;text-align:center}
+  figure.svgfig svg{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px}
+  figure.svgfig figcaption{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--muted);margin-top:8px}
+  svg text{font-family:'IBM Plex Mono',monospace}
+</style>
+<script>
+  window.MathJax = { tex:{ inlineMath:[['\\(','\\)']], displayMath:[['\\[','\\]']] }, svg:{ fontCache:'global' } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js" async></script>
+</head>
+<body>
+<button class="toggle" id="themeToggle" aria-label="Changer de thème">◑</button>
+<div class="layout">
+  <aside>
+    <a class="back" href="../td-R-lab.html">← R Lab</a>
+    <div class="brand-row">
+      <a href="../../../index.html" class="brand-link" aria-label="Retour à l'accueil"><p class="brand sm">Antoine<br>Géré</p>
+      <span class="globe" aria-hidden="true" style="width:42px;height:42px"><canvas id="globeCanvas"></canvas></span></a>
+    </div>
+    <p class="role">R Lab · ISTOM</p>
+    <nav>
+      <a href="#presentation">Présentation</a>
+      <a href="#memo">Aide-mémoire</a>
+      <a href="#ex1">Exercice 1 — guidé</a>
+      <a href="#ex2">Exercice 2 — autonomie</a>
+      <a href="#ex3">Exercice 3 — semi-guidé</a>
+      <a href="#indications">Indications</a>
+      <a href="td_palais_p-value_R_correction.html">↳ Corrections des exercices 1 à 3</a>
+    </nav>
+    <div class="side-contact">
+      <a href="td_palais_p-value_R.pdf" target="_blank" rel="noopener">↓ Télécharger le PDF</a><br>
+      <a href="mailto:a.gere@istom.fr">a.gere@istom.fr</a>
+    </div>
+  </aside>
+  <main>
+    <h1 class="page-title">Du palais à la p-value</h1>
+    <p class="teacher">Analyse sensorielle · tests binomiaux, ANOVA et Friedman · R Lab — <a href="mailto:a.gere@istom.fr">Antoine Géré</a></p>
+
+    <section id="presentation">
+      <p class="lead">En analyse sensorielle, l'instrument de mesure est un être humain : on demande à des juges de goûter des produits et de répondre à une question simple (« lequel est différent ? », « lequel préférez-vous ? »). Comme un juge peut toujours tomber juste <em>par hasard</em>, il faut un outil statistique pour décider si les réponses traduisent une vraie différence perçue : c'est le <strong>test binomial</strong> et sa <strong>p-value</strong>.</p>
+      <p>Ce TD comporte <strong>trois exercices</strong> à réaliser <strong>avec R sous RStudio</strong> :</p>
+      <ul>
+        <li><strong>Exercice 1 (guidé)</strong> : un test triangulaire sur du cacao (Obala, Cameroun), de la p-value calculée « à la main » jusqu'à la mesure de la taille de la différence. Tout le code R est fourni ; des encadrés <span style="color:var(--accent)"><strong>Lecture</strong></span> expliquent les sorties et des lignes <span style="color:#1f8f5a"><strong>✓ Contrôle</strong></span> permettent de vérifier ses résultats.</li>
+        <li><strong>Exercice 2 (en autonomie)</strong> : un test duo-trio et un test de préférence sur un nectar de mangue allégé en sucre (Bobo-Dioulasso, Burkina Faso), sans code fourni.</li>
+        <li><strong>Exercice 3 (semi-guidé)</strong> : les tests descriptifs, avec un test d'intensité (analyse de variance) et un test de classement (test de Friedman) sur l'amertume d'un café selon sa torréfaction (Ouest-Cameroun). Seul le code des nouvelles méthodes est fourni.</li>
+      </ul>
+      <p>Les jeux de données sont fournis dans trois fichiers Excel, un par exercice (<code>data_stat-0136.xlsx</code> à <code>data_stat-0138.xlsx</code>), à placer dans le dossier <code>data_raw</code> de votre projet RStudio. Ils ont été simulés sous R pour le TD. On utilise les packages <code>readxl</code> et <code>sensR</code>. Un <a href="#memo">aide-mémoire</a> rassemble les tests, les hypothèses, la démarche et les fonctions R utiles.</p>
+    </section>
+
+    <h2 id="memo">Aide-mémoire : de la dégustation à la p-value</h2>
+
+    <div class="lecture"><span class="lab">Les tests discriminatifs</span><p>Un test discriminatif répond à une seule question : <em>les juges perçoivent-ils une différence entre deux produits A et B ?</em> Il ne dit ni en quoi consiste la différence, ni si elle plaît. Le protocole est en <strong>choix forcé</strong> (le juge doit répondre, même s'il ne perçoit rien) et les <strong>ordres de présentation sont équilibrés</strong> entre les juges. Un juge qui ne perçoit rien répond donc au hasard, avec une probabilité de réussite \(p_0\) connue, fixée par le protocole.</p></div>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Test</th><th>On présente</th><th>Question posée au juge</th><th>\(p_0\)</th><th>\(H_1\)</th><th><code>sensR</code></th></tr></thead>
+      <tbody>
+        <tr><td>Paire orientée</td><td>A et B</td><td>lequel est le plus … (sucré, amer) ?</td><td>\(\tfrac12\)</td><td>\(p &gt; \tfrac12\)</td><td><code>"twoAFC"</code></td></tr>
+        <tr><td>Duo-trio</td><td>un témoin, puis A et B</td><td>lequel est identique au témoin ?</td><td>\(\tfrac12\)</td><td>\(p &gt; \tfrac12\)</td><td><code>"duotrio"</code></td></tr>
+        <tr><td>Triangulaire</td><td>trois échantillons, dont deux identiques</td><td>lequel est différent des deux autres ?</td><td>\(\tfrac13\)</td><td>\(p &gt; \tfrac13\)</td><td><code>"triangle"</code></td></tr>
+        <tr><td>2 parmi 5</td><td>deux A et trois B</td><td>quels sont les deux identiques ?</td><td>\(\tfrac1{10}\)</td><td>\(p &gt; \tfrac1{10}\)</td><td><code>"twofive"</code></td></tr>
+        <tr><td>Préférence</td><td>A et B</td><td>lequel préférez-vous ?</td><td>\(\tfrac12\)</td><td>\(p \neq \tfrac12\)</td><td>–</td></tr>
+      </tbody>
+    </table></div>
+    <p>Les tests discriminatifs sont <strong>unilatéraux</strong> : percevoir une différence ne peut qu'augmenter la probabilité de réussite. Le test de préférence est en général <strong>bilatéral</strong> : on ne sait pas à l'avance quel produit sera préféré.</p>
+
+    <div class="lecture"><span class="lab">La démarche du test binomial en cinq étapes</span>
+      <ol>
+        <li><strong>Fixer le seuil \(\alpha\)</strong> avant l'expérience (en général \(\alpha = 5\,\%\)) : c'est le risque accepté de conclure à tort à une différence.</li>
+        <li><strong>Poser les hypothèses</strong> : \(H_0 : p = p_0\) (les juges répondent au hasard) et \(H_1 : p &gt; p_0\) (ou \(p \neq p_0\) pour une préférence).</li>
+        <li><strong>Donner la loi sous \(H_0\)</strong> : si les \(n\) juges répondent indépendamment, le nombre \(X\) de bonnes réponses suit la loi binomiale \(\mathcal{B}(n\,;p_0)\), d'espérance \(np_0\).</li>
+        <li><strong>Calculer la p-value</strong> à partir du nombre \(x\) de bonnes réponses observé : \(\mathbb{P}_{H_0}(X \ge x)\) pour un test unilatéral.</li>
+        <li><strong>Décider et interpréter</strong> : si p-value \(\le \alpha\), on rejette \(H_0\) et on conclut, au risque \(\alpha\), à une différence perçue (ou à une préférence) ; sinon, on ne peut pas conclure. Puis on traduit le résultat pour le commanditaire.</li>
+      </ol>
+      <p style="margin-top:8px">De façon équivalente, on peut comparer \(x\) au <strong>nombre minimal de bonnes réponses</strong> \(c\), le plus petit entier tel que \(\mathbb{P}_{H_0}(X \ge c) \le \alpha\) : on rejette \(H_0\) si \(x \ge c\). Ce sont ces seuils que donnent les tables des normes d'analyse sensorielle (NF ISO 4120 pour le test triangulaire, NF ISO 10399 pour le duo-trio).</p>
+    </div>
+
+    <figure class="svgfig"><svg viewBox="0 0 440 210" role="img" aria-label="Loi binomiale sous H0 et p-value"><line x1="34" y1="174" x2="426" y2="174" stroke="var(--muted)"/><rect x="35.7" y="173.9" width="11.0" height="0.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="50.3" y="173.5" width="11.0" height="0.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="64.8" y="172.6" width="11.0" height="1.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="79.3" y="170.3" width="11.0" height="3.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="93.8" y="165.8" width="11.0" height="8.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="108.3" y="157.5" width="11.0" height="16.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="122.9" y="144.5" width="11.0" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="137.4" y="126.3" width="11.0" height="47.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="151.9" y="104.2" width="11.0" height="69.8" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="166.4" y="80.9" width="11.0" height="93.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="180.9" y="60.5" width="11.0" height="113.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="195.4" y="47.2" width="11.0" height="126.8" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="210.0" y="43.6" width="11.0" height="130.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="224.5" y="50.5" width="11.0" height="123.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="239.0" y="65.9" width="11.0" height="108.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="253.5" y="86.5" width="11.0" height="87.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="268.0" y="108.4" width="11.0" height="65.6" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="282.6" y="128.4" width="11.0" height="45.6" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="297.1" y="144.5" width="11.0" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="311.6" y="156.3" width="11.0" height="17.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="326.1" y="164.1" width="11.0" height="9.9" fill="#c0392b"/><rect x="340.6" y="168.9" width="11.0" height="5.1" fill="#c0392b"/><rect x="355.1" y="171.5" width="11.0" height="2.5" fill="#c0392b"/><rect x="369.7" y="172.9" width="11.0" height="1.1" fill="#c0392b"/><rect x="384.2" y="173.5" width="11.0" height="0.5" fill="#c0392b"/><rect x="398.7" y="173.8" width="11.0" height="0.2" fill="#c0392b"/><rect x="413.2" y="173.9" width="11.0" height="0.1" fill="#c0392b"/><text x="41.3" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">6</text><text x="128.4" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">12</text><text x="215.5" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">18</text><text x="302.6" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">24</text><text x="389.7" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">30</text><line x1="215.5" y1="22" x2="215.5" y2="174" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="230.0" y="204" font-size="8.5" fill="var(--muted)" text-anchor="middle">nombre k de bonnes réponses sous H0 : X ~ B(54 ; 1/3)</text><text x="215.5" y="20" font-size="8.5" fill="var(--accent)" text-anchor="middle">np0 : ce que donnerait le hasard</text><text x="331.6" y="70" font-size="8.5" fill="#c0392b" text-anchor="start">résultat observé x</text><text x="331.6" y="82" font-size="8.5" fill="#c0392b" text-anchor="start">p-value = P(X ≥ x)</text><text x="331.6" y="94" font-size="8.5" fill="#c0392b" text-anchor="start">= aire des barres rouges</text></svg><figcaption>Loi du nombre de bonnes réponses sous \(H_0\) : la p-value est l'aire de la queue de droite.</figcaption></figure>
+
+    <div class="mode"><span class="lab">Lire une p-value sans lui faire dire ce qu'elle ne dit pas</span>
+      <ul>
+        <li>La p-value est la probabilité, <em>si \(H_0\) est vraie</em>, d'obtenir un résultat au moins aussi favorable à \(H_1\) que celui observé. Petite, elle signifie que le hasard seul explique mal les réponses des juges.</li>
+        <li>Ce n'est <strong>pas</strong> la probabilité que \(H_0\) soit vraie, ni la probabilité de s'être trompé.</li>
+        <li>Elle ne mesure <strong>pas</strong> la taille de la différence : avec beaucoup de juges, une différence minuscule devient significative.</li>
+        <li>Ne pas rejeter \(H_0\) ne prouve <strong>pas</strong> que les produits sont identiques : le panel était peut-être trop petit pour voir une petite différence (manque de puissance).</li>
+      </ul>
+    </div>
+
+    <h3>Mesurer la taille d'une différence</h3>
+    <p>Avec \(p_c = x/n\) la proportion de bonnes réponses :</p>
+    <ul>
+      <li>la <strong>proportion de discriminateurs</strong> \(p_d = \dfrac{p_c - p_0}{1 - p_0}\) estime la part du panel qui perçoit vraiment la différence ;</li>
+      <li>la <strong>distance sensorielle</strong> \(d'\) (« d-prime »), calculée par <code>discrim</code> du package <code>sensR</code>, se lit sur une échelle commune à tous les tests : \(d' = 0\) produits indiscernables, \(d' \approx 1\) différence faible, \(d' &gt; 2\) différence nette.</li>
+    </ul>
+
+    <h3>Les tests descriptifs : mesurer l'intensité</h3>
+    <p>Une fois la différence établie, on cherche à la mesurer pour un descripteur précis (amertume, sucré, odeur de vanille…).</p>
+    <ul>
+      <li><strong>Test d'intensité</strong> : chaque juge note chaque produit sur une échelle (par exemple de 0 à 10). Les notes sont analysées par une ANOVA à deux facteurs, <code>Note ~ Produit + Juge</code> : le facteur juge retire les différences d'utilisation de l'échelle entre juges. Si l'effet produit est significatif, le test de Tukey compare les produits deux à deux. Conditions : résidus normaux, variances homogènes.</li>
+      <li><strong>Test de classement</strong> : chacun des \(n\) juges range les \(k\) produits du moins au plus intense (rangs 1 à \(k\)). On calcule la somme des rangs \(R_j\) de chaque produit (sous \(H_0\) : \(n\tfrac{k+1}{2}\)), puis le test de Friedman, statistique \(F_r = \dfrac{12}{nk(k+1)}\sum_j R_j^2 - 3n(k+1) \approx \chi^2_{k-1}\) sous \(H_0\). Deux produits diffèrent si \(|R_i - R_j|\) dépasse la plus petite différence significative \(\mathrm{PPDS} = q_{0,95}(k)\sqrt{nk(k+1)/12}\) (méthode de Nemenyi).</li>
+    </ul>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Dans R</th><th>Ce que ça fait</th></tr></thead>
+      <tbody>
+        <tr><td><code>sum(d$Reussite == "oui")</code></td><td>compte les bonnes réponses</td></tr>
+        <tr><td><code>table(a)</code>, <code>table(a, b)</code></td><td>effectifs d'une variable, tableau croisé de deux variables</td></tr>
+        <tr><td><code>prop.table(tab, 1)</code></td><td>proportions en ligne d'un tableau croisé</td></tr>
+        <tr><td><code>dbinom(k, n, p)</code></td><td>\(\mathbb{P}(X = k)\) pour \(X \sim \mathcal{B}(n\,;p)\)</td></tr>
+        <tr><td><code>pbinom(k, n, p)</code></td><td>\(\mathbb{P}(X \le k)\) ; donc \(\mathbb{P}(X \ge x)\) = <code>1 - pbinom(x - 1, n, p)</code></td></tr>
+        <tr><td><code>qbinom(0.95, n, p) + 1</code></td><td>nombre minimal de bonnes réponses au risque 5 % (test unilatéral)</td></tr>
+        <tr><td><code>binom.test(x, n, p, alternative = "greater")</code></td><td>test binomial exact unilatéral : p-value, intervalle de confiance</td></tr>
+        <tr><td><code>binom.test(x, n, p)</code></td><td>test binomial exact bilatéral (option par défaut)</td></tr>
+        <tr><td><code>fisher.test(tab)</code></td><td>test exact d'indépendance de deux variables qualitatives</td></tr>
+        <tr><td><code>discrim(x, n, method = "triangle")</code></td><td>\(p_c\), \(p_d\) et \(d'\) (package <code>sensR</code>)</td></tr>
+        <tr><td><code>aov(Note ~ Produit + Juge, data = d)</code></td><td>ANOVA à deux facteurs (lire avec <code>summary</code>)</td></tr>
+        <tr><td><code>TukeyHSD(modele, "Produit")</code></td><td>comparaisons deux à deux des moyennes des produits</td></tr>
+        <tr><td><code>shapiro.test(residuals(modele))</code></td><td>test de normalité des résidus</td></tr>
+        <tr><td><code>friedman.test(matrice_des_rangs)</code></td><td>test de Friedman (une ligne par juge, une colonne par produit)</td></tr>
+        <tr><td><code>qtukey(0.95, k, Inf)</code></td><td>quantile utilisé pour la PPDS du classement</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- ============================================================ -->
+    <h2 id="ex1">Exercice 1 (guidé) — test triangulaire : raccourcir la fermentation du cacao change-t-il le goût ?</h2>
+    <p>Dans la région d'Obala (Centre du Cameroun), une coopérative de cacaoculteurs fermente les fèves en caisses pendant <strong>6 jours</strong>. En pleine récolte, les caisses manquent : la coopérative aimerait passer à <strong>5 jours</strong> pour traiter plus de lots. Mais son principal client, une chocolaterie artisanale de Yaoundé, est très attaché au profil aromatique du cacao. Avant de changer de pratique, la coopérative organise donc un <strong>test triangulaire</strong> sur de la liqueur de cacao (fèves torréfiées et broyées) :</p>
+    <ul>
+      <li>produit <strong>A</strong> : cacao fermenté 6 jours (pratique actuelle) ;</li>
+      <li>produit <strong>B</strong> : cacao fermenté 5 jours (pratique envisagée).</li>
+    </ul>
+    <p>Chaque juge reçoit un plateau de trois échantillons codés : deux sont identiques, le troisième est différent (l'<em>intrus</em>). Consigne : « Goûtez les trois échantillons de gauche à droite et désignez celui qui est différent des deux autres » (choix forcé : il faut répondre, même sans être sûr). Le panel réunit <strong>54 juges</strong> : des dégustateurs formés de la coopérative et des membres sans formation particulière.</p>
+    <p>Le fichier <code>data_stat-0136.xlsx</code> (feuille <code>donnees</code>) contient une ligne par juge et quatre colonnes ; la feuille <code>description</code> les rappelle. Les données sont fictives, simulées sous R pour l'exercice.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Colonne</th><th>Signification</th></tr></thead>
+      <tbody>
+        <tr><td><code>Juge</code></td><td>identifiant du juge (J01 à J54)</td></tr>
+        <tr><td><code>Profil</code></td><td><code>Entraine</code> (dégustateur formé) ou <code>Novice</code></td></tr>
+        <tr><td><code>Ordre</code></td><td>composition du plateau, de gauche à droite (ex. <code>BAA</code> : l'intrus est B, en première position)</td></tr>
+        <tr><td><code>Reussite</code></td><td><code>oui</code> si le juge a désigné l'intrus, <code>non</code> sinon</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="databox"><span class="di">📂</span><div><a href="data_raw/data_stat-0136.xlsx" target="_blank" rel="noopener"><strong>Récupérer les données</strong></a><div class="dmeta">data_stat-0136.xlsx — à placer dans <code>data_raw/</code></div></div></div>
+
+    <div class="mode"><span class="lab">Mode d'emploi</span>
+      <ul>
+        <li>Chaque question donne le code R à taper <em>dans un script</em> (<em>à enregistrer dans votre dossier OneDrive :</em> <code>STAT_Nom_Prenom</code>), pas dans la console. Pour exécuter une ligne, placer le curseur dessus et taper <code>Ctrl + Entrée</code>.</li>
+        <li>Après chaque bloc de code : exécuter le code, comparer la sortie aux lignes <span style="color:#1f8f5a"><strong>✓ Contrôle</strong></span>, lire les encadrés <span style="color:var(--accent)"><strong>Lecture</strong></span>, puis répondre aux questions.</li>
+        <li>Tout ce qui suit le signe <code>#</code> est un commentaire : R l'ignore.</li>
+      </ul>
+    </div>
+
+    <ol class="qs">
+      <li><span class="qt">Préparer la séance et vérifier le plan d'expérience.</span>
+        <ol class="sub">
+          <li>Placer le fichier <code>data_stat-0136.xlsx</code> dans le dossier <code>data_raw</code> de votre dossier de travail, puis lancer RStudio à partir du fichier <code>_stat_Istom.Rproj</code>.</li>
+          <li>Installer (<em>une seule fois</em>) les packages <code>readxl</code> et <code>sensR</code>, puis les charger (<em>à chaque séance</em>) :
+            <div class="rcode"><pre><code># install.packages(c("readxl", "sensR"))   # une seule fois
+library(readxl)   # pour lire les fichiers Excel
+library(sensR)    # outils de l'analyse sensorielle (d-prime)</code></pre></div>
+          </li>
+          <li>Importer les données et regarder leur structure :
+            <div class="rcode"><pre><code>tri &lt;- as.data.frame(read_excel("data_raw/data_stat-0136.xlsx", sheet = "donnees"))
+str(tri)     # structure du tableau
+head(tri)    # les 6 premieres lignes</code></pre></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span><code>str</code> affiche <code>54 obs. of 4 variables</code>, toutes de type <code>chr</code> (texte).</div></div>
+            Que représente une ligne du tableau ? Pour le juge J01 (ordre <code>BBA</code>), quel échantillon est l'intrus, et à quelle position ?
+          </li>
+          <li>Vérifier que le plan d'expérience est équilibré :
+            <div class="rcode"><pre><code>table(tri$Ordre)        # nombre de juges par ordre de presentation
+table(tri$Profil)       # nombre de juges par profil</code></pre></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>chacun des six ordres est servi à 9 juges ; le panel compte 19 juges entraînés et 35 novices.</div></div>
+            Pourquoi faut-il utiliser les six ordres possibles, et autant de fois chacun ? Dans combien de plateaux l'intrus est-il le cacao fermenté 5 jours ?
+          </li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le résultat brut.</span>
+        <ol class="sub">
+          <li>Compter les bonnes réponses :
+            <div class="rcode"><pre><code>x &lt;- sum(tri$Reussite == "oui")          # nombre de bonnes reponses
+n &lt;- nrow(tri)                           # nombre de juges
+x
+n
+x / n                                    # proportion de bonnes reponses</code></pre></div>
+            <div class="lecture"><span class="lab">Lecture</span><p><code>tri$Reussite == "oui"</code> renvoie <code>TRUE</code> ou <code>FALSE</code> pour chaque juge ; <code>sum</code> compte les <code>TRUE</code>.</p></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>\(x = 26\) bonnes réponses sur \(n = 54\), soit 48,1 %.</div></div>
+          </li>
+          <li>Un juge qui ne perçoit aucune différence répond au hasard. Quelle est alors sa probabilité de désigner l'intrus ? Combien de bonnes réponses attendrait-on en moyenne sur 54 juges si personne ne percevait de différence ?</li>
+          <li>Un membre de la coopérative affirme : « moins de la moitié des juges a trouvé l'intrus, donc la différence ne se sent pas ». Que penser de ce raisonnement ?</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Poser le test.</span>
+        <div class="lecture"><span class="lab">Le modèle du test triangulaire</span><p>On note \(X\) le nombre de bonnes réponses parmi les \(n\) juges et \(p\) la probabilité qu'un juge désigne l'intrus. Si les juges répondent indépendamment les uns des autres avec la même probabilité \(p\), alors \(X\) suit la loi binomiale \(\mathcal{B}(n\,;p)\). Si les deux produits sont indiscernables, chaque juge répond au hasard et \(p = p_0 = \tfrac13\).</p></div>
+        <ol class="sub">
+          <li>Écrire l'hypothèse nulle \(H_0\) et l'hypothèse alternative \(H_1\), en mots puis avec le paramètre \(p\).</li>
+          <li>Pourquoi l'alternative est-elle unilatérale (\(p &gt; \tfrac13\)) et non bilatérale (\(p \neq \tfrac13\)) ? Que signifierait un taux de réussite nettement inférieur à \(\tfrac13\) ?</li>
+          <li>Sous \(H_0\), quelle est la loi de \(X\) ? Quelle est son espérance ?</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Calculer la p-value « à la main ».</span>
+        <div class="lecture"><span class="lab">Qu'est-ce qu'une p-value ?</span><p>La p-value est la probabilité, <em>si \(H_0\) est vraie</em>, d'obtenir un résultat au moins aussi favorable à \(H_1\) que celui observé. Ici : p-value \(= \mathbb{P}_{H_0}(X \ge x)\), la probabilité que des juges répondant tous au hasard obtiennent au moins \(x = 26\) bonnes réponses. On rejette \(H_0\) si la p-value est inférieure au seuil \(\alpha\) fixé avant l'expérience (en général \(\alpha = 5\,\%\)).</p></div>
+        <ol class="sub">
+          <li>Représenter la loi de \(X\) sous \(H_0\), en coloriant les valeurs au moins aussi grandes que \(x\) :
+            <div class="rcode"><pre><code>k &lt;- 0:n                              # valeurs possibles de X
+proba &lt;- dbinom(k, size = n, prob = 1/3)
+barplot(proba, names.arg = k, col = ifelse(k &gt;= x, "red", "grey"),
+        xlab = "nombre de bonnes reponses", ylab = "probabilite sous H0")</code></pre></div>
+            Autour de quelle valeur la distribution est-elle centrée ? Où se situe le résultat observé ?
+          </li>
+          <li>Calculer la p-value de deux façons :
+            <div class="rcode"><pre><code>sum(dbinom(x:n, size = n, prob = 1/3))          # somme des barres rouges
+1 - pbinom(x - 1, size = n, prob = 1/3)         # P(X &gt;= x) = 1 - P(X &lt;= x - 1)</code></pre></div>
+            <div class="lecture"><span class="lab">Lecture</span><p><code>dbinom(k, n, p)</code> donne \(\mathbb{P}(X = k)\) et <code>pbinom(k, n, p)</code> donne \(\mathbb{P}(X \le k)\). Attention au « \(x - 1\) » : \(\mathbb{P}(X \ge 26) = 1 - \mathbb{P}(X \le 25)\).</p></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>p-value \(\approx 0{,}0169\).</div></div>
+          </li>
+          <li>Compléter la phrase : « Si les deux cacaos étaient indiscernables, on aurait environ … chances sur 100 d'obtenir au moins 26 bonnes réponses sur 54 ». Conclure au seuil \(\alpha = 5\,\%\).</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le nombre minimal de bonnes réponses.</span>
+        <ol class="sub">
+          <li>Les normes d'analyse sensorielle (NF ISO 4120) donnent, pour chaque taille de panel, le nombre minimal de bonnes réponses pour conclure à une différence. On le retrouve avec R :
+            <div class="rcode"><pre><code>qbinom(0.95, size = n, prob = 1/3) + 1                 # seuil au risque 5 %
+1 - pbinom(c(23, 24, 25) - 1, size = n, prob = 1/3)    # P(X &gt;= 23), P(X &gt;= 24), P(X &gt;= 25)</code></pre></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>le seuil vaut 25.</div></div>
+            Vérifier, avec la seconde ligne, que 25 est bien le plus petit nombre \(c\) tel que \(\mathbb{P}_{H_0}(X \ge c) \le 0{,}05\). Retrouve-t-on la conclusion de la question 4 ?
+          </li>
+          <li>Quelle aurait été la conclusion avec un seuil \(\alpha = 1\,\%\) ? Pourquoi doit-on choisir \(\alpha\) <em>avant</em> de regarder les résultats ?</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le test binomial exact avec <code>binom.test</code>.</span>
+        <ol class="sub">
+          <li>Lancer le test :
+            <div class="rcode"><pre><code>binom.test(x = x, n = n, p = 1/3, alternative = "greater")</code></pre></div>
+            Retrouver dans la sortie : le nombre de succès, le nombre d'essais, la p-value, l'hypothèse alternative et la proportion estimée.
+          </li>
+          <li>La sortie donne aussi un <code>95 percent confidence interval</code>. Quelles en sont les bornes ? Pourquoi la borne supérieure vaut-elle 1 ? Comparer la borne inférieure à \(\tfrac13\) : que retrouve-t-on ?</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le piège : se tromper de hasard.</span>
+        Un stagiaire a recopié le code d'un test duo-trio (où l'on répond juste une fois sur deux par hasard) sans changer la probabilité :
+        <div class="rcode"><pre><code>binom.test(x = x, n = n, p = 1/2, alternative = "greater")</code></pre></div>
+        Quelle p-value obtient-il ? Quelle conclusion en tirerait-il ? Expliquer pourquoi les deux p-values sont si différentes et laquelle est la bonne.
+      </li>
+
+      <li><span class="qt">Les dégustateurs entraînés font-ils mieux ?</span>
+        <ol class="sub">
+          <li>Croiser le profil et la réussite :
+            <div class="rcode"><pre><code>tab &lt;- table(tri$Profil, tri$Reussite)
+tab                                  # effectifs
+round(prop.table(tab, 1), 2)         # proportions en ligne (par profil)
+fisher.test(tab)                     # test exact de Fisher</code></pre></div>
+            <div class="lecture"><span class="lab">Lecture</span><p>Le test exact de Fisher teste l'indépendance entre deux variables qualitatives, comme le test du \(\chi^2\), mais sans approximation : il est préférable quand les effectifs sont petits. \(H_0\) : le taux de réussite est le même dans les deux profils.</p></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>13 réussites sur 19 chez les entraînés, 13 sur 35 chez les novices ; p-value \(\approx 0{,}045\).</div></div>
+            Comparer les taux de réussite des deux profils. Conclure au seuil de 5 %.
+          </li>
+          <li>Refaire le test triangulaire dans chaque groupe :
+            <div class="rcode"><pre><code>binom.test(x = 13, n = 19, p = 1/3, alternative = "greater")   # entraines
+binom.test(x = 13, n = 35, p = 1/3, alternative = "greater")   # novices</code></pre></div>
+            Qui perçoit la différence ? Qu'est-ce que cela change pour la coopérative, dont le client est un chocolatier professionnel ?
+          </li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Mesurer la taille de la différence.</span>
+        <div class="lecture"><span class="lab">Significatif ne veut pas dire grand</span><p>La p-value dit si la différence <em>existe</em>, pas si elle est <em>grande</em>. Deux indicateurs mesurent sa taille :</p>
+          <ul>
+            <li>la <strong>proportion de discriminateurs</strong> \(p_d = \dfrac{p_c - p_0}{1 - p_0}\), où \(p_c = x/n\) est la proportion de bonnes réponses : la part estimée du panel qui perçoit vraiment la différence, les autres répondant au hasard ;</li>
+            <li>la <strong>distance sensorielle</strong> \(d'\) (« d-prime ») : \(d' = 0\) si les produits sont indiscernables, \(d' \approx 1\) pour une différence faible, \(d' &gt; 2\) pour une différence nette. Elle ne dépend pas du test utilisé, ce qui permet de comparer un test triangulaire et un test duo-trio.</li>
+          </ul>
+        </div>
+        <ol class="sub">
+          <li>Calculer \(p_d\) :
+            <div class="rcode"><pre><code>pc &lt;- x / n
+pd &lt;- (pc - 1/3) / (1 - 1/3)
+pd</code></pre></div>
+            Interpréter cette valeur en nombre de juges.
+          </li>
+          <li>Calculer \(d'\) avec <code>sensR</code> :
+            <div class="rcode"><pre><code>discrim(x, n, method = "triangle")</code></pre></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>\(d' \approx 1{,}37\), avec une erreur standard d'environ 0,37.</div></div>
+            La différence est-elle faible, moyenne ou forte ? L'intervalle de confiance de \(d'\) contient-il 0 ? Est-ce cohérent avec la question 6 ?
+          </li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Synthèse.</span>
+        Rédiger, en une dizaine de lignes, une note pour le bureau de la coopérative : la fermentation de 5 jours donne-t-elle un cacao différent ? Pour qui ? Quelle décision proposer, et quelle étude complémentaire mener avant de changer de pratique ? Préciser les limites de l'expérience.
+      </li>
+    </ol>
+
+    <!-- ============================================================ -->
+    <h2 id="ex2">Exercice 2 (en autonomie) — duo-trio et préférence : un nectar de mangue moins sucré</h2>
+    <p>À Bobo-Dioulasso (Burkina Faso), une coopérative de transformatrices de fruits produit un nectar de mangue vendu dans les boutiques et les cantines scolaires de la ville. Pour répondre à la demande des parents et réduire ses coûts (le sucre représente une part importante du prix de revient), elle a mis au point une recette contenant <strong>25 % de sucre en moins</strong>. Avant de changer de recette, elle se pose deux questions :</p>
+    <ul>
+      <li><strong>les consommateurs perçoivent-ils la réduction de sucre ?</strong> Pour le savoir, 48 consommateurs passent un <strong>test duo-trio</strong> : ils goûtent d'abord un échantillon témoin identifié, puis deux échantillons codés, et doivent désigner celui qui est identique au témoin ;</li>
+      <li><strong>préfèrent-ils l'une des deux recettes ?</strong> 60 autres consommateurs passent un <strong>test de préférence</strong> par paire : ils goûtent les deux nectars et désignent celui qu'ils préfèrent (choix forcé).</li>
+    </ul>
+    <p>On note A la recette standard et B la recette allégée. Le fichier <code>data_stat-0137.xlsx</code> contient deux feuilles de données ; la feuille <code>description</code> précise le sens de chaque colonne. Les données sont fictives, simulées sous R pour l'exercice.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Feuille</th><th>Colonne</th><th>Signification</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="4"><code>duotrio</code></td><td><code>Juge</code></td><td>identifiant du consommateur (C01 à C48)</td></tr>
+        <tr><td><code>Consommation</code></td><td><code>Reguliere</code> (au moins une fois par semaine) ou <code>Occasionnelle</code></td></tr>
+        <tr><td><code>Ordre</code></td><td>témoin, puis les deux échantillons codés (ex. <code>B-AB</code> : témoin B, puis A et B)</td></tr>
+        <tr><td><code>Reussite</code></td><td><code>oui</code> si le consommateur a reconnu le témoin, <code>non</code> sinon</td></tr>
+        <tr><td rowspan="3"><code>preference</code></td><td><code>Juge</code></td><td>identifiant du consommateur (P01 à P60)</td></tr>
+        <tr><td><code>Ordre</code></td><td>ordre de dégustation (<code>Standard-Allege</code> ou <code>Allege-Standard</code>)</td></tr>
+        <tr><td><code>Prefere</code></td><td>recette préférée : <code>Standard</code> ou <code>Allege</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="databox"><span class="di">📂</span><div><a href="data_raw/data_stat-0137.xlsx" target="_blank" rel="noopener"><strong>Récupérer les données</strong></a><div class="dmeta">data_stat-0137.xlsx — à placer dans <code>data_raw/</code></div></div></div>
+
+    <div class="mode"><span class="lab">En autonomie</span>
+      Cet exercice se fait sans code fourni : à vous de choisir les fonctions et les réglages, en vous appuyant sur l'exercice guidé précédent. <strong>Chaque choix doit être justifié</strong> (probabilité de réussite par hasard, test unilatéral ou bilatéral, seuil), et chaque affirmation appuyée sur une sortie de R. Écrivez tout dans un script commenté. Pour lire une feuille précise d'un fichier Excel : <code>read_excel(fichier, sheet = "duotrio")</code>.
+    </div>
+
+    <div class="lecture"><span class="lab">Boîte à outils</span><p class="mono">read_excel, str, table, prop.table, sum, dbinom, pbinom, qbinom, binom.test, fisher.test, discrim (package sensR).</p></div>
+
+    <ol class="qs">
+      <li><span class="qt">Préparer les données.</span> Importer les deux feuilles dans deux tableaux distincts. Vérifier les effectifs et l'équilibre des plans d'expérience (ordres de présentation) : pourquoi ces précautions sont-elles nécessaires dans chacun des deux tests ?</li>
+      <li><span class="qt">La réduction de sucre est-elle perçue ?</span> Pour le test duo-trio :
+        <ol class="sub">
+          <li>donner la probabilité de répondre juste par hasard et le nombre moyen de bonnes réponses attendu sous l'hypothèse d'absence de différence ;</li>
+          <li>poser \(H_0\) et \(H_1\) ;</li>
+          <li>calculer la p-value « à la main » avec <code>pbinom</code>, puis la retrouver avec <code>binom.test</code> ;</li>
+          <li>déterminer le nombre minimal de bonnes réponses nécessaire pour conclure à une différence au risque de 5 % avec 48 consommateurs ;</li>
+          <li>conclure.</li>
+        </ol>
+      </li>
+      <li><span class="qt">Quelle est la taille de la différence ?</span> Calculer la proportion de discriminateurs \(p_d\) et la distance sensorielle \(d'\). Interpréter. Comparer ce \(d'\) à celui de l'exercice précédent (cacao) : la comparaison a-t-elle un sens alors que les deux tests ne sont pas les mêmes ?</li>
+      <li><span class="qt">Tous les consommateurs perçoivent-ils la différence ?</span> Étudier le lien entre la fréquence de consommation et la réussite (tableau, taux de réussite, test adapté), puis refaire le test duo-trio dans chaque groupe. Conclure.</li>
+      <li><span class="qt">Une recette est-elle préférée ?</span> Pour le test de préférence :
+        <ol class="sub">
+          <li>quelle est la probabilité de choisir la recette standard si les deux recettes sont appréciées de la même façon ? Poser \(H_0\) et \(H_1\) : le test doit-il être unilatéral ou bilatéral ? Justifier ;</li>
+          <li>réaliser le test et lire l'intervalle de confiance ; conclure ;</li>
+          <li>quelle p-value aurait-on obtenue avec un test (à tort) unilatéral ? Cela change-t-il la conclusion ?</li>
+          <li>l'ordre de dégustation a-t-il influencé les préférences ?</li>
+        </ol>
+      </li>
+      <li><span class="qt">Absence de preuve ou preuve d'absence ?</span> Avec 60 consommateurs, à partir de combien de choix en faveur d'une même recette le test de préférence aurait-il été significatif au risque de 5 % ? Le résultat de la question 5 prouve-t-il que les consommateurs n'ont aucune préférence ? Que faudrait-il faire pour trancher plus finement ?</li>
+      <li><span class="qt">Note pour la coopérative.</span> En une demi-page, à destination du bureau de la coopérative, répondre aux deux questions posées et proposer une décision sur la nouvelle recette. Indiquer les limites de l'étude.</li>
+    </ol>
+
+    <!-- ============================================================ -->
+    <h2 id="ex3">Exercice 3 (semi-guidé) — intensité et classement : l'amertume d'un café selon sa torréfaction</h2>
+    <p>Dans l'Ouest du Cameroun, une coopérative de caféiculteurs torréfie elle-même une partie de son arabica pour le vendre moulu sur les marchés de Bafoussam et de Douala. Elle torréfie aujourd'hui « foncé », mais plusieurs revendeurs lui rapportent que des clients trouvent le café « trop amer ». Avant de modifier sa torréfaction, elle veut <em>mesurer</em> l'amertume de plusieurs degrés de torréfaction, ce qu'un test discriminatif ne permet pas. Elle réalise deux tests descriptifs :</p>
+    <ul>
+      <li>un <strong>test d'intensité</strong> : 12 dégustateurs entraînés notent l'amertume de trois cafés (torréfaction <code>Claire</code>, <code>Moyenne</code>, <code>Foncee</code>) sur une échelle de 0 (nulle) à 10 (extrêmement forte). Chaque juge goûte les trois cafés, dans un ordre tiré au sort ;</li>
+      <li>un <strong>test de classement</strong> : 30 consommateurs goûtent quatre cafés (les trois précédents et une torréfaction <code>Tres_foncee</code>) et les classent du moins amer (rang 1) au plus amer (rang 4), sans ex aequo.</li>
+    </ul>
+    <p>Le fichier <code>data_stat-0138.xlsx</code> contient deux feuilles de données ; la feuille <code>description</code> précise le sens de chaque colonne. Les données sont fictives, simulées sous R pour l'exercice.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Feuille</th><th>Colonne</th><th>Signification</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="3"><code>intensite</code> (36 lignes)</td><td><code>Juge</code></td><td>identifiant du juge (J01 à J12)</td></tr>
+        <tr><td><code>Torrefaction</code></td><td><code>Claire</code>, <code>Moyenne</code> ou <code>Foncee</code></td></tr>
+        <tr><td><code>Amertume</code></td><td>note d'amertume de 0 à 10 (par pas de 0,5)</td></tr>
+        <tr><td rowspan="2"><code>classement</code> (30 lignes)</td><td><code>Consommateur</code></td><td>identifiant du consommateur (K01 à K30)</td></tr>
+        <tr><td><code>Claire</code>, …, <code>Tres_foncee</code></td><td>rang donné à chaque café (1 = le moins amer)</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="databox"><span class="di">📂</span><div><a href="data_raw/data_stat-0138.xlsx" target="_blank" rel="noopener"><strong>Récupérer les données</strong></a><div class="dmeta">data_stat-0138.xlsx — à placer dans <code>data_raw/</code></div></div></div>
+
+    <div class="mode"><span class="lab">Mode d'emploi</span>
+      <ul>
+        <li>Le code R est fourni pour chaque <strong>nouvelle méthode</strong> (analyse de variance, test de Friedman) ; pour ce qui a déjà été vu dans les exercices précédents, c'est à vous d'écrire le code.</li>
+        <li>Comme d'habitude : script enregistré dans <code>STAT_Nom_Prenom</code>, lignes <span style="color:#1f8f5a"><strong>✓ Contrôle</strong></span> pour vérifier vos sorties, réponses justifiées par une sortie de R.</li>
+      </ul>
+    </div>
+
+    <p class="part">Partie A — le test d'intensité (notes)</p>
+    <ol class="qs">
+      <li><span class="qt">Importer et vérifier le plan.</span>
+        <div class="rcode"><pre><code>library(readxl)
+int &lt;- as.data.frame(read_excel("data_raw/data_stat-0138.xlsx", sheet = "intensite"))
+int$Juge &lt;- as.factor(int$Juge)
+int$Torrefaction &lt;- factor(int$Torrefaction, levels = c("Claire", "Moyenne", "Foncee"))
+str(int)
+table(int$Juge, int$Torrefaction)   # combien de notes par juge et par cafe ?</code></pre></div>
+        <div class="lecture"><span class="lab">Lecture</span><p>L'option <code>levels</code> range les modalités dans l'ordre logique (de la plus claire à la plus foncée) au lieu de l'ordre alphabétique : les tableaux et graphiques seront plus lisibles.</p></div>
+        <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>36 lignes ; le tableau croisé ne contient que des 1.</div></div>
+        Que représente une ligne du tableau ? Que montre le tableau croisé sur l'organisation de la séance ? Pourquoi est-il important que chaque juge goûte les trois cafés ?
+      </li>
+
+      <li><span class="qt">Décrire les notes.</span>
+        <ol class="sub">
+          <li>Calculer, pour chaque torréfaction, la moyenne et l'écart-type des notes, et tracer les boîtes à moustaches des notes par torréfaction.
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>moyennes 3,25 ; 4,25 ; 6,71.</div></div>
+          </li>
+          <li>Tracer le profil de chaque juge :
+            <div class="rcode"><pre><code>interaction.plot(int$Torrefaction, int$Juge, int$Amertume, legend = FALSE,
+                 xlab = "torrefaction", ylab = "note d'amertume")
+round(tapply(int$Amertume, int$Juge, mean), 2)   # note moyenne de chaque juge</code></pre></div>
+            Les juges classent-ils les cafés dans le même ordre ? Utilisent-ils l'échelle de la même façon ? Comparer les juges J05 et J12.
+          </li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Une première analyse de variance, sans le juge.</span>
+        <div class="rcode"><pre><code>mod1 &lt;- aov(Amertume ~ Torrefaction, data = int)
+summary(mod1)
+TukeyHSD(mod1)</code></pre></div>
+        <div class="lecture"><span class="lab">Lecture</span><p>L'ANOVA teste \(H_0\) : « les trois torréfactions ont la même amertume moyenne » contre \(H_1\) : « au moins une moyenne diffère ». Si elle est significative, le test de Tukey compare les torréfactions deux à deux (colonne <code>p adj</code>), en tenant compte du fait qu'on fait plusieurs comparaisons.</p></div>
+        <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>\(F \approx 24{,}0\).</div></div>
+        L'effet de la torréfaction est-il significatif ? Quelles paires de torréfactions diffèrent au risque de 5 % ? Le passage de la torréfaction claire à la moyenne change-t-il l'amertume ?
+      </li>
+
+      <li><span class="qt">L'analyse de variance à deux facteurs : torréfaction et juge.</span>
+        <div class="rcode"><pre><code>mod2 &lt;- aov(Amertume ~ Torrefaction + Juge, data = int)
+summary(mod2)
+TukeyHSD(mod2, "Torrefaction")</code></pre></div>
+        <ol class="sub">
+          <li>L'effet juge est-il significatif ? Est-ce un défaut du panel ?</li>
+          <li>Comparer les deux tableaux d'ANOVA : la somme des carrés de la torréfaction a-t-elle changé ? et celle des résidus ? Où est passée la différence ? Comment évolue le \(F\) de la torréfaction ?</li>
+          <li>Comparer les deux tests de Tukey pour la paire <code>Moyenne-Claire</code>. Expliquer pourquoi le modèle avec le juge est le bon modèle ici.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Vérifier les conditions d'application.</span>
+        <div class="rcode"><pre><code>res &lt;- residuals(mod2)
+shapiro.test(res)                                    # H0 : residus normaux
+qqnorm(res); qqline(res, col = "red")
+bartlett.test(Amertume ~ Torrefaction, data = int)   # H0 : variances egales</code></pre></div>
+        Les conditions de l'ANOVA sont-elles raisonnablement satisfaites ? Rédiger la conclusion de la partie A en deux ou trois phrases.
+      </li>
+    </ol>
+
+    <p class="part">Partie B — le test de classement (rangs)</p>
+    <ol class="qs" style="counter-reset:q 5">
+      <li><span class="qt">Importer et calculer les sommes de rangs.</span>
+        <ol class="sub">
+          <li>Importer la feuille <code>classement</code> dans un tableau <code>cla</code>. Vérifier que chaque consommateur a bien utilisé une fois chacun des rangs 1, 2, 3 et 4 (indication : que vaut la somme d'une ligne ?).</li>
+          <li>Calculer la somme des rangs \(R_j\) de chaque café :
+            <div class="rcode"><pre><code>rangs &lt;- as.matrix(cla[, 2:5])           # les 4 colonnes de rangs
+colSums(rangs)                           # sommes des rangs R_j
+apply(rangs, 2, table)                   # combien de fois chaque cafe a eu chaque rang</code></pre></div>
+            <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>\(R = 35,\ 71,\ 91,\ 103\).</div></div>
+            Quelle somme de rangs attendrait-on pour chaque café si les consommateurs classaient au hasard ? Quel café est perçu comme le moins amer ?
+          </li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le test de Friedman.</span>
+        <div class="lecture"><span class="lab">Le test de Friedman</span><p>Avec \(n\) consommateurs qui classent \(k\) produits, on teste \(H_0\) : « les produits ne se distinguent pas, les classements sont dus au hasard » contre \(H_1\) : « au moins un produit est classé différemment des autres ». La statistique
+          \[ F_r = \frac{12}{n\,k\,(k+1)} \sum_{j=1}^{k} R_j^2 - 3\,n\,(k+1) \]
+          suit approximativement, sous \(H_0\), une loi du \(\chi^2\) à \(k-1\) degrés de liberté. C'est un test non paramétrique : il n'utilise que les rangs.</p></div>
+        <div class="rcode"><pre><code>friedman.test(rangs)</code></pre></div>
+        <ol class="sub">
+          <li>Retrouver la statistique \(F_r\) « à la main » (avec R comme calculatrice) à partir des sommes de rangs, puis la p-value avec <code>pchisq</code>.</li>
+          <li>Conclure.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Quels cafés se distinguent ? La plus petite différence significative.</span>
+        <div class="lecture"><span class="lab">Comparaisons deux à deux (méthode de Nemenyi)</span><p>Deux produits sont jugés différents, au risque \(\alpha\), si l'écart entre leurs sommes de rangs dépasse la <strong>plus petite différence significative</strong> (PPDS) :
+          \[ |R_i - R_j| &gt; \mathrm{PPDS} = q_{1-\alpha}(k)\,\sqrt{\frac{n\,k\,(k+1)}{12}}, \]
+          où \(q_{1-\alpha}(k)\) est un quantile de la loi de l'étendue studentisée (la loi utilisée par le test de Tukey), donné par <code>qtukey(0.95, k, Inf)</code>.</p></div>
+        <div class="rcode"><pre><code>n &lt;- nrow(rangs); k &lt;- ncol(rangs)
+ppds &lt;- qtukey(0.95, k, Inf) * sqrt(n * k * (k + 1) / 12)
+ppds
+R &lt;- colSums(rangs)
+outer(R, R, "-")     # tableau de tous les ecarts R_i - R_j</code></pre></div>
+        <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span>PPDS \(\approx 25{,}7\).</div></div>
+        Quelles paires de cafés diffèrent significativement ? Résumer le résultat en attribuant des lettres aux cafés (deux cafés qui partagent une lettre ne sont pas significativement différents).
+      </li>
+
+      <li><span class="qt">Notes ou rangs ? Synthèse pour la coopérative.</span>
+        <ol class="sub">
+          <li>Comparer ce que disent les deux tests sur le passage de la torréfaction foncée à la torréfaction moyenne. Proposer des explications à la différence.</li>
+          <li>Quels sont les avantages et les inconvénients d'une notation sur échelle et d'un classement ?</li>
+          <li>Rédiger une note de quelques lignes pour la coopérative : quelle torréfaction envisager pour réduire l'amertume, et que faudrait-il encore tester avant de décider ?</li>
+        </ol>
+      </li>
+    </ol>
+
+    <!-- ============================================================ -->
+    <h2 id="indications">Indications</h2>
+
+    <h3>Exercice 1</h3>
+    <ol>
+      <li>Si <code>read_excel</code> ne trouve pas le fichier, vérifier qu'il est bien dans <code>data_raw</code> et que RStudio a été lancé depuis le fichier <code>.Rproj</code>. Dans un ordre comme <code>BBA</code>, la lettre qui n'apparaît qu'une fois est l'intrus. Compter les ordres où B n'apparaît qu'une fois.</li>
+      <li>Trois échantillons, un seul intrus : un juge qui choisit au hasard a une chance sur trois. Comparer \(x\) à \(n/3\), pas à \(n/2\).</li>
+      <li>Un test discriminatif cherche à montrer que les juges font <em>mieux</em> que le hasard. L'espérance d'une loi \(\mathcal{B}(n\,;p)\) vaut \(np\).</li>
+      <li>La p-value est l'aire (la somme) des barres rouges.</li>
+      <li><code>qbinom(0.95, n, p)</code> renvoie le plus petit \(c\) tel que \(\mathbb{P}(X \le c) \ge 0{,}95\) ; on ajoute 1 pour passer à \(\mathbb{P}(X \ge c+1) \le 0{,}05\).</li>
+      <li>Avec <code>alternative = "greater"</code>, l'intervalle de confiance est lui aussi unilatéral.</li>
+      <li>Sous \(p_0 = \tfrac12\), on attendrait 27 bonnes réponses : en obtenir 26 n'a rien d'étonnant.</li>
+      <li>Taux de réussite d'un groupe = nombre de <code>oui</code> / effectif du groupe. Comparer chaque taux à \(\tfrac13\), pas à \(\tfrac12\).</li>
+      <li>\(p_d \times n\) donne le nombre estimé de juges qui perçoivent vraiment la différence. Dans la sortie de <code>discrim</code>, lire la ligne <code>d-prime</code> : estimation, erreur standard, bornes <code>Lower</code> et <code>Upper</code>.</li>
+      <li>Distinguer « la différence existe » (test), « elle est petite ou grande » (\(d'\), \(p_d\)) et « elle gêne ou non le client » (ce que ce test ne dit pas).</li>
+    </ol>
+
+    <h3>Exercice 2</h3>
+    <ol>
+      <li>Utiliser <code>table</code> sur la colonne <code>Ordre</code> de chaque tableau. Penser à l'effet de position (premier ou second échantillon) et au choix du témoin (A ou B).</li>
+      <li>Dans un duo-trio, le consommateur choisit entre deux échantillons codés : \(p_0 = \tfrac12\). L'alternative est unilatérale, comme pour le test triangulaire. Pour le seuil : <code>qbinom(0.95, 48, 1/2) + 1</code>.</li>
+      <li>Dans <code>discrim</code>, utiliser <code>method = "duotrio"</code>. La distance \(d'\) est une propriété des deux produits et du panel, pas du protocole.</li>
+      <li>Un tableau croisé <code>Consommation</code> × <code>Reussite</code>, puis <code>fisher.test</code>. Dans chaque groupe, <code>binom.test</code> avec \(p = \tfrac12\).</li>
+      <li>Avant l'étude, rien ne permettait de dire quelle recette serait préférée : une préférence dans un sens comme dans l'autre intéresse la coopérative. Pour l'ordre : croiser <code>Ordre</code> et <code>Prefere</code>.</li>
+      <li>Pour un test bilatéral, la zone de rejet est répartie des deux côtés : chercher le plus petit \(c\) tel que \(2\,\mathbb{P}(X \ge c) \le 0{,}05\) sous \(\mathcal{B}(60\,;\tfrac12)\), par exemple avec <code>2 * (1 - pbinom(c - 1, 60, 1/2))</code> pour plusieurs valeurs de \(c\). Ne pas rejeter \(H_0\) ne prouve pas que \(H_0\) est vraie.</li>
+      <li>Distinguer les deux questions : « la différence se sent-elle ? » et « gêne-t-elle ? ».</li>
+    </ol>
+
+    <h3>Exercice 3</h3>
+    <ol>
+      <li>Une ligne = une note, donnée par un juge à un café. Si chaque juge note tous les cafés, chaque juge sert de « bloc » : on compare les cafés à l'intérieur de chaque juge.</li>
+      <li>Moyennes, écarts-types et boîtes à moustaches :
+        <div class="rcode"><pre><code>tapply(int$Amertume, int$Torrefaction, mean)   # puis sd
+boxplot(Amertume ~ Torrefaction, data = int)</code></pre></div>
+        Sur le profil des juges, regarder si les lignes montent toutes, et à quelle hauteur elles se situent.</li>
+      <li>Lire la colonne <code>Pr(&gt;F)</code> du tableau d'ANOVA, puis la colonne <code>p adj</code> du test de Tukey.</li>
+      <li>Les sommes des carrés s'additionnent : \(SC_{\text{totale}} = SC_{\text{torréfaction}} + SC_{\text{juge}} + SC_{\text{résiduelle}}\). Le \(F\) est le rapport du carré moyen de la torréfaction au carré moyen résiduel.</li>
+      <li>On ne rejette pas \(H_0\) si la p-value dépasse 0,05 ; sur le QQ-plot, les points doivent suivre la droite.</li>
+      <li>Une ligne contient les rangs 1, 2, 3, 4 : sa somme vaut 10 (<code>rowSums(rangs)</code>). Sous \(H_0\), le rang moyen d'un café vaut \(\tfrac{k+1}{2}\), et sa somme de rangs \(n\tfrac{k+1}{2}\).</li>
+      <li>Traduire la formule en R :
+        <div class="rcode"><pre><code>R &lt;- colSums(rangs)
+Fr &lt;- 12 / (n * k * (k + 1)) * sum(R^2) - 3 * n * (k + 1)
+1 - pchisq(Fr, df = k - 1)</code></pre></div></li>
+      <li>Ranger les cafés par somme de rangs croissante, puis comparer chaque écart à la PPDS.</li>
+      <li>Les deux tests n'ont pas été faits par les mêmes personnes, ni sur les mêmes produits. Un rang dit « plus » ou « moins », une note dit aussi « de combien ».</li>
+    </ol>
+
+    <p class="end">Mise en forme par Antoine Géré.</p>
+  </main>
+</div>
+<script src="../../../assets/app.js"></script>
+</body>
+</html>

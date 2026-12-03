@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correction — Du palais à la p-value | Antoine Géré</title>
+<meta name="description" content="Correction détaillée des exercices 1 à 3 : test triangulaire, duo-trio, préférence, test d'intensité (ANOVA) et de classement (Friedman) avec R. ISTOM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<style>
+  ol.qs{counter-reset:q;list-style:none;padding:0;margin:0}
+  ol.qs>li{counter-increment:q;position:relative;padding-left:40px;margin:30px 0}
+  ol.qs>li::before{content:counter(q);position:absolute;left:0;top:-2px;width:27px;height:27px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:.8rem;font-weight:600;color:#fff;background:var(--accent);border-radius:50%}
+  ol.qs>li>.qt{font-weight:600;color:var(--ink)}
+  ol.sub{list-style:lower-alpha;padding-left:20px;margin:8px 0}
+  ol.sub>li{margin:9px 0}
+  .rcode{position:relative;margin:14px 0}
+  .rcode::before{content:"R";position:absolute;top:0;right:0;font-family:'IBM Plex Mono',monospace;font-size:.58rem;letter-spacing:.12em;color:#fff;background:var(--accent);padding:2px 9px;border-radius:0 10px 0 8px;z-index:1}
+  .rcode pre{margin:0}
+  .lecture{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;padding:12px 18px;margin:14px 0;font-size:.92rem}
+  .lecture .lab{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:5px}
+  .lecture p{margin:0 0 6px}.lecture p:last-child{margin:0}
+  .controle{display:flex;gap:10px;align-items:flex-start;background:rgba(31,143,90,.09);border:1px solid rgba(31,143,90,.32);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:.9rem}
+  .controle .chk{color:#1f8f5a;font-weight:700;flex:none}
+  .controle .lab{font-family:'IBM Plex Mono',monospace;font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;color:#1f8f5a;display:block;margin-bottom:2px}
+  .mode{border-left:3px solid var(--line);background:var(--card);border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0;font-size:.9rem}
+  .mode .lab{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px}
+  .mode ul,.lecture ul{margin:6px 0 0;padding-left:20px}
+  .mode p{margin:0 0 6px}
+  figure.svgfig{margin:20px auto;text-align:center}
+  figure.svgfig svg{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px}
+  figure.svgfig figcaption{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--muted);margin-top:8px}
+  table .b{font-weight:700;color:var(--accent)}
+  table .bn{font-weight:700;color:#c0392b}
+  svg text{font-family:'IBM Plex Mono',monospace}
+  .part{font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:34px 0 -6px}
+</style>
+<script>
+  window.MathJax = { tex:{ inlineMath:[['\\(','\\)']], displayMath:[['\\[','\\]']] }, svg:{ fontCache:'global' } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js" async></script>
+</head>
+<body>
+<button class="toggle" id="themeToggle" aria-label="Changer de thème">◑</button>
+<div class="layout">
+  <aside>
+    <a class="back" href="td_palais_p-value_R.html">← Énoncé du TD</a>
+    <div class="brand-row">
+      <a href="../../../index.html" class="brand-link" aria-label="Retour à l'accueil"><p class="brand sm">Antoine<br>Géré</p>
+      <span class="globe" aria-hidden="true" style="width:42px;height:42px"><canvas id="globeCanvas"></canvas></span></a>
+    </div>
+    <p class="role">Correction · R Lab · ISTOM</p>
+    <nav>
+      <a href="#ex1">Exercice 1 — cacao (triangulaire)</a>
+      <a href="#ex2">Exercice 2 — nectar de mangue</a>
+      <a href="#ex3">Exercice 3 — amertume du café</a>
+    </nav>
+    <div class="side-contact">
+      <a href="td_palais_p-value_R.pdf" target="_blank" rel="noopener">↓ Télécharger le PDF</a><br>
+      <a href="mailto:a.gere@istom.fr">a.gere@istom.fr</a>
+    </div>
+  </aside>
+  <main>
+    <h1 class="page-title">Correction — Du palais à la p-value</h1>
+    <p class="teacher">Exercices 1 à 3 · analyse sensorielle sous R — <a href="mailto:a.gere@istom.fr">Antoine Géré</a></p>
+
+    <!-- ============================================================ -->
+    <h2 id="ex1">Exercice 1 — test triangulaire sur le cacao</h2>
+    <div class="mode"><span class="lab">Comment lire cette correction</span>
+      <ul>
+        <li>Chaque réponse suit le même fil : <strong>ce que R affiche</strong>, <strong>ce qu'on y lit</strong>, puis <strong>la conclusion pour la coopérative</strong>.</li>
+        <li>Les figures dessinées ici reprennent les sorties de R, avec les mêmes valeurs, pour les rendre plus lisibles.</li>
+      </ul>
+    </div>
+
+    <ol class="qs">
+      <li><span class="qt">Préparer la séance et vérifier le plan d'expérience.</span>
+        <p><strong>c)</strong> Une ligne correspond à <strong>un juge</strong>, donc à un plateau de trois échantillons et à une réponse. Pour J01, l'ordre <code>BBA</code> signifie : cacao 5 jours, cacao 5 jours, cacao 6 jours. L'intrus est donc <strong>A</strong> (le cacao fermenté 6 jours), en <strong>troisième</strong> position.</p>
+        <p><strong>d)</strong> Les six ordres sont servis chacun à 9 juges (\(6 \times 9 = 54\)) :</p>
+        <figure class="svgfig"><svg viewBox="0 0 460 118" role="img" aria-label="Plan d'expérience du test triangulaire"><text x="38.3" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">AAB</text><circle cx="22.3" cy="32" r="6.5" fill="#8b5a2b"/><circle cx="38.3" cy="32" r="6.5" fill="#8b5a2b"/><circle cx="54.3" cy="32" r="6.5" fill="#e3c9a8" stroke="#c0392b" stroke-width="2"/><text x="38.3" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><text x="115.0" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">ABA</text><circle cx="99.0" cy="32" r="6.5" fill="#8b5a2b"/><circle cx="115.0" cy="32" r="6.5" fill="#e3c9a8" stroke="#c0392b" stroke-width="2"/><circle cx="131.0" cy="32" r="6.5" fill="#8b5a2b"/><text x="115.0" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><text x="191.7" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">BAA</text><circle cx="175.7" cy="32" r="6.5" fill="#e3c9a8" stroke="#c0392b" stroke-width="2"/><circle cx="191.7" cy="32" r="6.5" fill="#8b5a2b"/><circle cx="207.7" cy="32" r="6.5" fill="#8b5a2b"/><text x="191.7" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><text x="268.3" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">BBA</text><circle cx="252.3" cy="32" r="6.5" fill="#e3c9a8"/><circle cx="268.3" cy="32" r="6.5" fill="#e3c9a8"/><circle cx="284.3" cy="32" r="6.5" fill="#8b5a2b" stroke="#c0392b" stroke-width="2"/><text x="268.3" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><text x="345.0" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">BAB</text><circle cx="329.0" cy="32" r="6.5" fill="#e3c9a8"/><circle cx="345.0" cy="32" r="6.5" fill="#8b5a2b" stroke="#c0392b" stroke-width="2"/><circle cx="361.0" cy="32" r="6.5" fill="#e3c9a8"/><text x="345.0" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><text x="421.7" y="14" font-size="8.5" fill="var(--ink)" text-anchor="middle">ABB</text><circle cx="405.7" cy="32" r="6.5" fill="#8b5a2b" stroke="#c0392b" stroke-width="2"/><circle cx="421.7" cy="32" r="6.5" fill="#e3c9a8"/><circle cx="437.7" cy="32" r="6.5" fill="#e3c9a8"/><text x="421.7" y="54" font-size="8" fill="var(--muted)" text-anchor="middle">9 juges</text><path d="M8.0,60 V66 H222.0 V60" fill="none" stroke="var(--muted)"/><text x="115.0" y="78" font-size="8.5" fill="var(--ink)" text-anchor="middle">intrus = B (5 jours) : 27 plateaux</text><path d="M238.0,60 V66 H452.0 V60" fill="none" stroke="var(--muted)"/><text x="345.0" y="78" font-size="8.5" fill="var(--ink)" text-anchor="middle">intrus = A (6 jours) : 27 plateaux</text><circle cx="120" cy="100" r="6" fill="#8b5a2b"/><text x="130" y="103" font-size="8.5" fill="var(--ink)">A : 6 jours</text><circle cx="210" cy="100" r="6" fill="#e3c9a8"/><text x="220" y="103" font-size="8.5" fill="var(--ink)">B : 5 jours</text><circle cx="300" cy="100" r="6" fill="none" stroke="#c0392b" stroke-width="2"/><text x="310" y="103" font-size="8.5" fill="var(--ink)">intrus</text></svg><figcaption>Plan d'expérience : six ordres de présentation, 9 juges chacun.</figcaption></figure>
+        <p>Faire tourner les six ordres, autant de fois chacun, neutralise deux biais :</p>
+        <ul>
+          <li>l'<strong>effet de position</strong> : certains juges désignent plus volontiers le dernier (ou le premier) échantillon goûté ; avec un plan équilibré, l'intrus est aussi souvent à chaque position, et ce biais ne favorise aucune réponse ;</li>
+          <li>l'<strong>effet de produit</strong> : l'intrus est le cacao 5 jours dans 27 plateaux et le cacao 6 jours dans les 27 autres. Une éventuelle facilité à repérer « le produit seul » quand c'est l'un plutôt que l'autre ne pèse donc pas sur le résultat global.</li>
+        </ul>
+        <p>Les profils, eux, ne sont pas équilibrés : 19 juges entraînés et 35 novices.</p>
+      </li>
+
+      <li><span class="qt">Le résultat brut.</span>
+        <ol class="sub">
+          <li>\(x = 26\) bonnes réponses sur \(n = 54\) juges, soit \(p_c = 26/54 \approx 48{,}1\,\%\).</li>
+          <li>Un juge qui ne perçoit rien choisit l'un des trois échantillons au hasard : il trouve l'intrus avec la probabilité \(p_0 = \tfrac13\). Sur 54 juges, on attendrait en moyenne \(54 \times \tfrac13 = \mathbf{18}\) bonnes réponses.</li>
+          <li>Le raisonnement est faux : la référence n'est pas « la moitié » mais « le hasard », qui vaut <em>un tiers</em> dans un test triangulaire. Le panel a obtenu 26 bonnes réponses au lieu des 18 attendues par hasard, soit 8 de plus. Reste à savoir si cet écart est trop grand pour être dû au hasard : c'est le rôle du test.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Poser le test.</span>
+        <ol class="sub">
+          <li>\(H_0\) : les deux cacaos sont indiscernables, les juges répondent au hasard : \(H_0 : p = \tfrac13\). \(H_1\) : les juges perçoivent une différence et trouvent l'intrus plus souvent que par hasard : \(H_1 : p &gt; \tfrac13\).</li>
+          <li>Percevoir une différence ne peut qu'<em>augmenter</em> la probabilité de trouver l'intrus. Un taux nettement inférieur à \(\tfrac13\) ne traduirait pas une différence perçue : ce serait de la malchance, ou un défaut du protocole (échantillons mal codés, consigne mal comprise). La seule alternative qui a un sens est donc \(p &gt; \tfrac13\) : le test est <strong>unilatéral</strong>.</li>
+          <li>Sous \(H_0\) : \(X \sim \mathcal{B}\big(54\,;\tfrac13\big)\), d'espérance \(\mathbb{E}(X) = np_0 = 18\) (et d'écart-type \(\sqrt{np_0(1-p_0)} = \sqrt{12} \approx 3{,}5\)).</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Calculer la p-value « à la main ».</span>
+        <ol class="sub">
+          <li>Le diagramme produit par <code>barplot</code> est redessiné ci-dessous (valeurs de 6 à 34 ; en dehors, les probabilités sont quasi nulles) :
+            <figure class="svgfig"><svg viewBox="0 0 440 210" role="img" aria-label="Loi B(54 ; 1/3) et p-value"><line x1="34" y1="174" x2="426" y2="174" stroke="var(--muted)"/><rect x="35.6" y="173.9" width="10.3" height="0.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="49.1" y="173.5" width="10.3" height="0.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="62.7" y="172.6" width="10.3" height="1.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="76.2" y="170.3" width="10.3" height="3.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="89.7" y="165.8" width="10.3" height="8.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="103.2" y="157.5" width="10.3" height="16.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="116.7" y="144.5" width="10.3" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="130.2" y="126.3" width="10.3" height="47.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="143.8" y="104.2" width="10.3" height="69.8" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="157.3" y="80.9" width="10.3" height="93.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="170.8" y="60.5" width="10.3" height="113.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="184.3" y="47.2" width="10.3" height="126.8" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="197.8" y="43.6" width="10.3" height="130.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="211.3" y="50.5" width="10.3" height="123.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="224.9" y="65.9" width="10.3" height="108.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="238.4" y="86.5" width="10.3" height="87.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="251.9" y="108.4" width="10.3" height="65.6" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="265.4" y="128.4" width="10.3" height="45.6" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="278.9" y="144.5" width="10.3" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="292.4" y="156.3" width="10.3" height="17.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="306.0" y="164.1" width="10.3" height="9.9" fill="#c0392b"/><rect x="319.5" y="168.9" width="10.3" height="5.1" fill="#c0392b"/><rect x="333.0" y="171.5" width="10.3" height="2.5" fill="#c0392b"/><rect x="346.5" y="172.9" width="10.3" height="1.1" fill="#c0392b"/><rect x="360.0" y="173.5" width="10.3" height="0.5" fill="#c0392b"/><rect x="373.6" y="173.8" width="10.3" height="0.2" fill="#c0392b"/><rect x="387.1" y="173.9" width="10.3" height="0.1" fill="#c0392b"/><rect x="400.6" y="174.0" width="10.3" height="0.0" fill="#c0392b"/><rect x="414.1" y="174.0" width="10.3" height="0.0" fill="#c0392b"/><text x="40.8" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">6</text><text x="94.8" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">10</text><text x="148.9" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">14</text><text x="203.0" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">18</text><text x="257.0" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">22</text><text x="311.1" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">26</text><text x="365.2" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">30</text><text x="419.2" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">34</text><line x1="203.0" y1="22" x2="203.0" y2="174" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="230.0" y="204" font-size="8.5" fill="var(--muted)" text-anchor="middle">nombre k de bonnes réponses sous H0 : X ~ B(54 ; 1/3)</text><text x="203.0" y="20" font-size="8.5" fill="var(--accent)" text-anchor="middle">E(X) = 18</text><text x="419.2" y="64" font-size="8.5" fill="#c0392b" text-anchor="end">observé : x = 26</text><text x="419.2" y="76" font-size="8.5" fill="#c0392b" text-anchor="end">p-value = somme des barres rouges ≈ 0,017</text></svg><figcaption>Loi de \(X\) sous \(H_0\) ; en rouge, les valeurs au moins aussi grandes que 26.</figcaption></figure>
+            La distribution est centrée sur 18, l'espérance sous \(H_0\). Le résultat observé, 26, est loin dans la queue de droite : des juges répondant au hasard obtiennent rarement autant de bonnes réponses.</li>
+          <li>Les deux lignes donnent la même valeur : p-value \(= \mathbb{P}_{H_0}(X \ge 26) = 1 - \mathbb{P}_{H_0}(X \le 25) \approx \mathbf{0{,}0169}\).</li>
+          <li>« Si les deux cacaos étaient indiscernables, on aurait environ <strong>2 chances sur 100</strong> d'obtenir au moins 26 bonnes réponses sur 54. » Comme \(0{,}0169 &lt; \alpha = 0{,}05\), on <strong>rejette \(H_0\)</strong> : au risque de 5 %, le panel perçoit une différence entre le cacao fermenté 5 jours et le cacao fermenté 6 jours.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le nombre minimal de bonnes réponses.</span>
+        <ol class="sub">
+          <li><code>qbinom(0.95, 54, 1/3) + 1</code> renvoie <strong>25</strong>. La seconde ligne le confirme :
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th>\(c\)</th><th>23</th><th>24</th><th>25</th></tr></thead>
+              <tbody>
+                <tr><td>\(\mathbb{P}_{H_0}(X \ge c)\)</td><td>0,098</td><td>0,058</td><td class="b">0,032</td></tr>
+                <tr><td>\(\le 0{,}05\) ?</td><td>non</td><td>non</td><td class="b">oui</td></tr>
+              </tbody>
+            </table></div>
+            25 est le plus petit nombre de bonnes réponses dont la probabilité d'être atteint par hasard ne dépasse pas 5 %. Avec 54 juges, la règle de décision est donc : <em>on conclut à une différence dès 25 bonnes réponses</em>. On en a 26 : on retrouve la conclusion de la question 4. Les deux démarches (comparer la p-value à \(\alpha\), ou comparer \(x\) au seuil) sont équivalentes.</li>
+          <li>Au seuil \(\alpha = 1\,\%\), il faudrait au moins 27 bonnes réponses (<code>qbinom(0.99, 54, 1/3) + 1</code>), et la p-value 0,017 dépasse 0,01 : on ne rejetterait pas \(H_0\). Le seuil \(\alpha\) est le risque que l'on accepte de conclure à tort à une différence ; il se fixe <em>avant</em> l'expérience, selon l'enjeu. Le choisir après coup, en voyant la p-value, revient à ajuster la règle pour obtenir la conclusion souhaitée.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le test binomial exact avec <code>binom.test</code>.</span>
+        <div class="rcode"><pre><code>	Exact binomial test
+
+data:  x and n
+number of successes = 26, number of trials = 54, p-value = 0.01694
+alternative hypothesis: true probability of success is greater than 0.3333333
+95 percent confidence interval:
+ 0.3634323 1.0000000
+sample estimates:
+probability of success
+             0.4814815</code></pre></div>
+        <ol class="sub">
+          <li>26 succès sur 54 essais ; p-value = 0,01694, la même qu'à la main ; alternative \(p &gt; \tfrac13\) ; proportion estimée \(p_c = 0{,}481\).</li>
+          <li>L'intervalle de confiance à 95 % est \([0{,}363\,;1]\). Il est <strong>unilatéral</strong>, comme le test : on ne cherche qu'une borne inférieure pour \(p\), d'où la borne supérieure 1. Sa borne inférieure 0,363 est au-dessus de \(\tfrac13 \approx 0{,}333\) : la valeur du hasard est exclue de l'intervalle, ce qui équivaut à rejeter \(H_0\) au risque de 5 %.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le piège : se tromper de hasard.</span>
+        <p>Avec <code>p = 1/2</code>, la p-value vaut <strong>0,658</strong> : le stagiaire conclurait qu'aucune différence n'est démontrée. Il compare 26 à 27 bonnes réponses attendues (\(54 \times \tfrac12\)), alors que le hasard n'en donne que 18 dans un test triangulaire.</p>
+        <figure class="svgfig"><svg viewBox="0 0 440 110" role="img" aria-label="Le hasard selon le protocole"><line x1="20" y1="70" x2="420" y2="70" stroke="var(--muted)"/><line x1="20.0" y1="67" x2="20.0" y2="73" stroke="var(--muted)"/><text x="20.0" y="85" font-size="8.5" fill="var(--muted)" text-anchor="middle">10</text><line x1="153.3" y1="67" x2="153.3" y2="73" stroke="var(--muted)"/><text x="153.3" y="85" font-size="8.5" fill="var(--muted)" text-anchor="middle">18</text><line x1="286.7" y1="67" x2="286.7" y2="73" stroke="var(--muted)"/><text x="286.7" y="85" font-size="8.5" fill="var(--muted)" text-anchor="middle">26</text><line x1="420.0" y1="67" x2="420.0" y2="73" stroke="var(--muted)"/><text x="420.0" y="85" font-size="8.5" fill="var(--muted)" text-anchor="middle">34</text><line x1="153.3" y1="36" x2="153.3" y2="70" stroke="var(--accent)" stroke-width="1.5"/><circle cx="153.3" cy="70" r="3.5" fill="var(--accent)"/><text x="153.3" y="22.0" font-size="8.5" fill="var(--accent)" text-anchor="middle">hasard du triangle</text><text x="153.3" y="32.0" font-size="8.5" fill="var(--accent)" text-anchor="middle">p0 = 1/3 : 18</text><line x1="303.3" y1="36" x2="303.3" y2="70" stroke="var(--muted)" stroke-width="1.5"/><circle cx="303.3" cy="70" r="3.5" fill="var(--muted)"/><text x="303.3" y="22.0" font-size="8.5" fill="var(--muted)" text-anchor="middle">hasard du duo-trio</text><text x="303.3" y="32.0" font-size="8.5" fill="var(--muted)" text-anchor="middle">p0 = 1/2 : 27</text><line x1="286.7" y1="58" x2="286.7" y2="70" stroke="#c0392b" stroke-width="1.5"/><circle cx="286.7" cy="70" r="3.5" fill="#c0392b"/><text x="286.7" y="54.0" font-size="8.5" fill="#c0392b" text-anchor="middle">observé</text></svg><figcaption>Le même résultat (26) comparé à deux « hasards » différents.</figcaption></figure>
+        <p>La bonne p-value est 0,017, calculée avec \(p_0 = \tfrac13\) : c'est la probabilité de réussir <em>par hasard</em> dans le protocole effectivement utilisé (trois échantillons, un intrus). La valeur de \(p_0\) est fixée par le protocole, pas par les données : un mauvais \(p_0\) donne une conclusion fausse.</p>
+      </li>
+
+      <li><span class="qt">Les dégustateurs entraînés font-ils mieux ?</span>
+        <ol class="sub">
+          <li>Effectifs et taux de réussite par profil :
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th></th><th>non</th><th>oui</th><th>Total</th><th>Taux de réussite</th></tr></thead>
+              <tbody>
+                <tr><td>Entraîné</td><td>6</td><td>13</td><td>19</td><td class="b">68 %</td></tr>
+                <tr><td>Novice</td><td>22</td><td>13</td><td>35</td><td class="b">37 %</td></tr>
+                <tr><td>Ensemble</td><td>28</td><td>26</td><td>54</td><td>48 %</td></tr>
+              </tbody>
+            </table></div>
+            Les entraînés trouvent l'intrus deux fois sur trois, les novices à peine plus d'une fois sur trois. Le test de Fisher donne p-value = 0,045 &lt; 0,05 : on rejette l'indépendance, le taux de réussite dépend du profil. La conclusion est toutefois fragile : la p-value est proche du seuil (le test du \(\chi^2\) avec correction de Yates, <code>chisq.test(tab)</code>, donne 0,056).</li>
+          <li>Résultats du test triangulaire dans chaque groupe :
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th>Groupe</th><th>\(x/n\)</th><th>\(p_c\)</th><th>p-value</th><th>Conclusion au risque 5 %</th></tr></thead>
+              <tbody>
+                <tr><td>Entraînés</td><td>13/19</td><td>0,68</td><td class="b">0,0019</td><td>différence perçue</td></tr>
+                <tr><td>Novices</td><td>13/35</td><td>0,37</td><td>0,376</td><td>pas de différence démontrée</td></tr>
+              </tbody>
+            </table></div>
+            La différence est perçue <strong>par les dégustateurs entraînés</strong>, très nettement ; les novices répondent pratiquement au hasard (37 % contre 33 %). Le résultat global (48 %) est un mélange des deux groupes. Pour la coopérative, c'est le point clé : son client, un chocolatier professionnel, a un palais entraîné. Il risque fort de percevoir le changement.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Mesurer la taille de la différence.</span>
+        <ol class="sub">
+          <li>\(p_d = \dfrac{0{,}481 - 0{,}333}{1 - 0{,}333} \approx \mathbf{0{,}22}\). Environ 22 % du panel, soit \(0{,}22 \times 54 \approx 12\) juges, perçoit vraiment la différence. Les autres ont répondu au hasard, et un tiers d'entre eux est tombé juste par chance : \(12 + \tfrac13 \times 42 = 26\), on retrouve bien les 26 bonnes réponses.</li>
+          <li><code>discrim</code> affiche \(p_c = 0{,}481\), \(p_d = 0{,}222\) et \(d' \approx \mathbf{1{,}37}\) (erreur standard \(\approx 0{,}37\)), avec un intervalle de confiance à 95 % d'environ 0,4 à 2,0. Il rappelle aussi la p-value du test binomial exact (0,0169).
+            <figure class="svgfig"><svg viewBox="0 0 440 130" role="img" aria-label="Distance sensorielle d′"><rect x="20.0" y="78" width="130.0" height="10" fill="var(--accent-soft)"/><rect x="150.0" y="78" width="130.0" height="10" fill="var(--accent)" fill-opacity=".35"/><rect x="280.0" y="78" width="130.0" height="10" fill="#1f8f5a" fill-opacity=".4"/><line x1="20" y1="88" x2="410" y2="88" stroke="var(--muted)"/><text x="20.0" y="112" font-size="8.5" fill="var(--muted)" text-anchor="middle">0</text><text x="150.0" y="112" font-size="8.5" fill="var(--muted)" text-anchor="middle">1</text><text x="280.0" y="112" font-size="8.5" fill="var(--muted)" text-anchor="middle">2</text><text x="410.0" y="112" font-size="8.5" fill="var(--muted)" text-anchor="middle">3</text><text x="85.0" y="100" font-size="8" fill="var(--muted)" text-anchor="middle">indiscernable à faible</text><text x="215.0" y="100" font-size="8" fill="var(--muted)" text-anchor="middle">différence modérée</text><text x="345.0" y="100" font-size="8" fill="var(--muted)" text-anchor="middle">différence nette</text><text x="414" y="91" font-size="9" fill="var(--muted)">d′</text><line x1="72.0" y1="28" x2="280.0" y2="28" stroke="var(--accent)" stroke-width="2"/><line x1="72.0" y1="24" x2="72.0" y2="32" stroke="var(--accent)" stroke-width="2"/><line x1="280.0" y1="24" x2="280.0" y2="32" stroke="var(--accent)" stroke-width="2"/><circle cx="198.1" cy="28" r="4" fill="var(--accent)"/><text x="176.0" y="16" font-size="8.5" fill="var(--accent)" text-anchor="middle">panel entier : 1,37 (intervalle de confiance à 95 %)</text><circle cx="105.8" cy="58" r="4" fill="#d2821a"/><text x="105.8" y="50" font-size="8.5" fill="#d2821a" text-anchor="middle">novices : 0,66</text><circle cx="334.6" cy="58" r="4" fill="#c0392b"/><text x="334.6" y="50" font-size="8.5" fill="#c0392b" text-anchor="middle">entraînés : 2,42</text></svg><figcaption>Distance sensorielle \(d'\) : panel entier, novices et entraînés.</figcaption></figure>
+            Pour le panel entier, la différence est <strong>modérée</strong> : nettement présente, mais loin d'être évidente. L'intervalle de confiance de \(d'\) ne contient pas 0, ce qui est cohérent avec l'intervalle de la question 6, dont la borne inférieure dépassait \(\tfrac13\). En refaisant le calcul par groupe (<code>discrim(13, 19, method = "triangle")</code>), on obtient \(d' \approx 2{,}4\) chez les entraînés (différence nette) et \(d' \approx 0{,}7\) chez les novices.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Synthèse.</span>
+        <div class="lecture"><span class="lab">Exemple de note pour le bureau de la coopérative</span><p>Un test triangulaire a été mené auprès de 54 juges sur de la liqueur de cacao issue des deux durées de fermentation. 26 juges ont identifié l'échantillon différent, alors que le hasard en aurait donné 18 en moyenne : la différence est significative au risque de 5 % (p-value = 0,017). Elle est d'ampleur modérée (\(d' \approx 1{,}4\), environ un juge sur cinq la perçoit réellement) mais elle est surtout perçue par les dégustateurs entraînés (13 sur 19, p-value = 0,002), alors que les novices répondent presque au hasard. Notre client étant un chocolatier professionnel, le passage à 5 jours risque d'être remarqué. Avant de décider, nous proposons de faire goûter les deux cacaos au chocolatier lui-même et à son équipe, en lui demandant aussi s'il préfère l'un ou l'autre : une différence perçue n'est pas forcément un défaut.</p><p><strong>Limites :</strong> un seul lot de fèves par durée de fermentation, une seule séance, un panel interne, et des données simulées pour le TD.</p></div>
+        <div class="mode"><span class="lab">Dans les coulisses : comment les données ont été simulées</span>
+          <p>Le script <code>simulation_data_stat-0136.R</code> a fixé les « vraies » probabilités de trouver l'intrus : 0,70 pour un juge entraîné, 0,40 pour un novice. Sur ce panel (35 % d'entraînés), la vraie proportion de bonnes réponses vaut \(0{,}35 \times 0{,}70 + 0{,}65 \times 0{,}40 \approx 0{,}51\), soit un vrai \(d' \approx 1{,}5\) : l'estimation 1,37 est proche. En revanche, les novices percevaient un peu la différence (\(0{,}40 &gt; \tfrac13\)), mais avec 35 juges le test n'a pas pu le montrer : « ne pas rejeter \(H_0\) » ne prouve pas que \(H_0\) est vraie.</p>
+          <div class="rcode"><pre><code>set.seed(100)
+n &lt;- 54
+ordres &lt;- c("AAB", "ABA", "BAA", "BBA", "BAB", "ABB")
+triangle &lt;- data.frame(
+  Juge   = sprintf("J%02d", 1:n),
+  Profil = sample(c("Entraine", "Novice"), n, replace = TRUE, prob = c(0.35, 0.65)),
+  Ordre  = sample(rep(ordres, each = n / 6)))
+p_vraie &lt;- ifelse(triangle$Profil == "Entraine", 0.70, 0.40)
+triangle$Reussite &lt;- ifelse(rbinom(n, 1, p_vraie) == 1, "oui", "non")</code></pre></div>
+        </div>
+      </li>
+    </ol>
+
+    <!-- ============================================================ -->
+    <h2 id="ex2">Exercice 2 — duo-trio et préférence sur le nectar de mangue</h2>
+    <div class="mode"><span class="lab">Comment lire cette correction</span>
+      <ul>
+        <li>Ceci est <em>une</em> solution possible ; d'autres façons de coder, si elles sont justes et justifiées, sont recevables. Chaque étape donne le code utilisé, ce que R affiche, puis ce qu'on en conclut.</li>
+        <li>Les figures dessinées ici reprennent les sorties de R avec les mêmes valeurs.</li>
+      </ul>
+    </div>
+
+    <ol class="qs">
+      <li><span class="qt">Préparer les données.</span>
+        <div class="rcode"><pre><code>library(readxl); library(sensR)
+duo  &lt;- as.data.frame(read_excel("data_raw/data_stat-0137.xlsx", sheet = "duotrio"))
+pref &lt;- as.data.frame(read_excel("data_raw/data_stat-0137.xlsx", sheet = "preference"))
+str(duo); str(pref)
+table(duo$Ordre); table(duo$Consommation)
+table(pref$Ordre)</code></pre></div>
+        <div class="controle"><span class="chk">✓</span><div><span class="lab">Contrôle</span><code>duo</code> : 48 lignes, 4 colonnes ; <code>pref</code> : 60 lignes, 3 colonnes.</div></div>
+        <ul>
+          <li><strong>Duo-trio</strong> : les quatre ordres (<code>A-AB</code>, <code>A-BA</code>, <code>B-AB</code>, <code>B-BA</code>) sont servis chacun à 12 consommateurs. Le témoin est donc A pour la moitié du panel et B pour l'autre moitié, et l'échantillon identique au témoin est aussi souvent en première qu'en seconde position. On neutralise ainsi l'effet de position et l'effet du choix du témoin. Le panel compte 24 consommateurs réguliers et 24 occasionnels.</li>
+          <li><strong>Préférence</strong> : 30 consommateurs goûtent d'abord la recette standard, 30 d'abord la recette allégée. C'est indispensable : le premier verre goûté (ou le second, plus « frais » en mémoire) est souvent préféré, et ce biais ne doit pas favoriser une recette.</li>
+        </ul>
+      </li>
+
+      <li><span class="qt">La réduction de sucre est-elle perçue ?</span>
+        <div class="rcode"><pre><code>x &lt;- sum(duo$Reussite == "oui"); n &lt;- nrow(duo)
+x; x / n
+1 - pbinom(x - 1, size = n, prob = 1/2)              # p-value a la main
+binom.test(x, n, p = 1/2, alternative = "greater")
+qbinom(0.95, size = n, prob = 1/2) + 1               # nombre minimal de bonnes reponses</code></pre></div>
+        <ol class="sub">
+          <li>Le consommateur choisit entre deux échantillons codés : par hasard, il reconnaît le témoin avec la probabilité \(p_0 = \tfrac12\). On attendrait en moyenne \(48 \times \tfrac12 = 24\) bonnes réponses.</li>
+          <li>\(H_0\) : les deux recettes sont indiscernables, \(p = \tfrac12\) ; \(H_1\) : la réduction de sucre est perçue, \(p &gt; \tfrac12\) (unilatéral : percevoir la différence ne peut qu'aider à reconnaître le témoin).</li>
+          <li>On observe \(x = 32\) bonnes réponses sur 48 (66,7 %). Les deux calculs donnent p-value \(= \mathbb{P}_{H_0}(X \ge 32) \approx \mathbf{0{,}0147}\), avec \(X \sim \mathcal{B}(48\,;\tfrac12)\). L'intervalle de confiance unilatéral de <code>binom.test</code> est \([0{,}539\,;1]\) : il exclut \(\tfrac12\).</li>
+          <li>Le seuil est <strong>31</strong> bonnes réponses : \(\mathbb{P}_{H_0}(X \ge 30) \approx 0{,}056 &gt; 0{,}05\) mais \(\mathbb{P}_{H_0}(X \ge 31) \approx 0{,}030 \le 0{,}05\).
+            <figure class="svgfig"><svg viewBox="0 0 440 210" role="img" aria-label="Loi B(48 ; 1/2), zone de rejet et p-value"><line x1="34" y1="174" x2="426" y2="174" stroke="var(--muted)"/><rect x="309.9" y="28" width="116.1" height="146" fill="#c0392b" fill-opacity=".07"/><rect x="35.7" y="173.7" width="11.0" height="0.3" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="50.3" y="173.2" width="11.0" height="0.8" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="64.8" y="172.1" width="11.0" height="1.9" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="79.3" y="169.6" width="11.0" height="4.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="93.8" y="164.9" width="11.0" height="9.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="108.3" y="156.8" width="11.0" height="17.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="122.9" y="144.5" width="11.0" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="137.4" y="127.3" width="11.0" height="46.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="151.9" y="106.3" width="11.0" height="67.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="166.4" y="83.8" width="11.0" height="90.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="180.9" y="63.3" width="11.0" height="110.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="195.4" y="48.9" width="11.0" height="125.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="210.0" y="43.6" width="11.0" height="130.4" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="224.5" y="48.9" width="11.0" height="125.1" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="239.0" y="63.3" width="11.0" height="110.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="253.5" y="83.8" width="11.0" height="90.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="268.0" y="106.3" width="11.0" height="67.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="282.6" y="127.3" width="11.0" height="46.7" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="297.1" y="144.5" width="11.0" height="29.5" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="311.6" y="156.8" width="11.0" height="17.2" fill="var(--accent-soft)" stroke="var(--line)"/><rect x="326.1" y="164.9" width="11.0" height="9.1" fill="#c0392b"/><rect x="340.6" y="169.6" width="11.0" height="4.4" fill="#c0392b"/><rect x="355.1" y="172.1" width="11.0" height="1.9" fill="#c0392b"/><rect x="369.7" y="173.2" width="11.0" height="0.8" fill="#c0392b"/><rect x="384.2" y="173.7" width="11.0" height="0.3" fill="#c0392b"/><rect x="398.7" y="173.9" width="11.0" height="0.1" fill="#c0392b"/><rect x="413.2" y="174.0" width="11.0" height="0.0" fill="#c0392b"/><text x="41.3" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">12</text><text x="99.3" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">16</text><text x="157.4" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">20</text><text x="215.5" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">24</text><text x="273.6" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">28</text><text x="331.6" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">32</text><text x="389.7" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">36</text><line x1="215.5" y1="22" x2="215.5" y2="174" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="230.0" y="204" font-size="8.5" fill="var(--muted)" text-anchor="middle">nombre k de bonnes réponses sous H0 : X ~ B(48 ; 1/2)</text><text x="215.5" y="20" font-size="8.5" fill="var(--accent)" text-anchor="middle">E(X) = 24</text><text x="418.7" y="52" font-size="8.5" fill="#c0392b" text-anchor="end">zone de rejet au risque 5 %</text><text x="418.7" y="64" font-size="8.5" fill="#c0392b" text-anchor="end">(31 bonnes réponses ou plus)</text><text x="418.7" y="96" font-size="8.5" fill="#c0392b" text-anchor="end">observé : 32 ; p-value ≈ 0,015</text></svg><figcaption>Loi de \(X\) sous \(H_0\), zone de rejet au risque 5 % et résultat observé.</figcaption></figure></li>
+          <li>\(32 \ge 31\) (ou \(0{,}0147 &lt; 0{,}05\)) : on rejette \(H_0\). Au risque de 5 %, <strong>les consommateurs perçoivent la réduction de sucre</strong>.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Quelle est la taille de la différence ?</span>
+        <div class="rcode"><pre><code>(x / n - 1/2) / (1 - 1/2)                  # proportion de discriminateurs pd
+discrim(x, n, method = "duotrio")</code></pre></div>
+        <p>\(p_d = \dfrac{0{,}667 - 0{,}5}{0{,}5} \approx 0{,}33\) : environ un consommateur sur trois (une quinzaine sur 48) perçoit vraiment la différence ; les autres ont répondu au hasard et la moitié d'entre eux est tombée juste (\(16 + \tfrac12 \times 32 = 32\)). <code>discrim</code> donne \(d' \approx \mathbf{1{,}52}\) (erreur standard \(\approx 0{,}40\)) : une différence <strong>modérée</strong>, réelle mais pas évidente.</p>
+        <p>La comparaison avec le cacao (\(d' \approx 1{,}37\), test triangulaire) <strong>a bien un sens</strong> : \(d'\) mesure la distance perçue entre deux produits sur une échelle commune, en tenant compte de la difficulté propre à chaque protocole. Au contraire, les taux bruts (66,7 % et 48,1 %) ne sont pas comparables, car le hasard ne vaut pas la même chose dans les deux tests (\(\tfrac12\) et \(\tfrac13\)). Les deux différences sont du même ordre de grandeur ; les intervalles de confiance, larges, se recouvrent largement : on ne peut pas dire que l'une soit plus grande que l'autre.</p>
+      </li>
+
+      <li><span class="qt">Tous les consommateurs perçoivent-ils la différence ?</span>
+        <div class="rcode"><pre><code>tab &lt;- table(duo$Consommation, duo$Reussite)
+tab; round(prop.table(tab, 1), 2)
+fisher.test(tab)
+binom.test(20, 24, p = 1/2, alternative = "greater")   # reguliers
+binom.test(12, 24, p = 1/2, alternative = "greater")   # occasionnels</code></pre></div>
+        <div class="table-wrap"><table class="center">
+          <thead><tr><th>Consommation</th><th>non</th><th>oui</th><th>Taux de réussite</th><th>p-value (duo-trio)</th><th>\(d'\)</th></tr></thead>
+          <tbody>
+            <tr><td>Régulière</td><td>4</td><td>20</td><td class="b">83 %</td><td class="b">0,0008</td><td>≈ 2,6</td></tr>
+            <tr><td>Occasionnelle</td><td>12</td><td>12</td><td>50 %</td><td>0,58</td><td>0</td></tr>
+          </tbody>
+        </table></div>
+        <p>Le test de Fisher donne p-value \(\approx 0{,}030 &lt; 0{,}05\) : la réussite dépend de la fréquence de consommation. Les consommateurs <strong>réguliers</strong> perçoivent très nettement la réduction de sucre (20 sur 24, \(d' \approx 2{,}6\)) ; les <strong>occasionnels</strong> répondent exactement comme le hasard (12 sur 24). Ce sont pourtant les clients réguliers qui font l'essentiel des ventes : ce sont eux qui remarqueront le changement.</p>
+      </li>
+
+      <li><span class="qt">Une recette est-elle préférée ?</span>
+        <div class="rcode"><pre><code>ns &lt;- sum(pref$Prefere == "Standard")
+ns; ns / nrow(pref)
+binom.test(ns, nrow(pref), p = 1/2)                            # bilateral (par defaut)
+binom.test(ns, nrow(pref), p = 1/2, alternative = "greater")   # unilateral : a tort
+fisher.test(table(pref$Ordre, pref$Prefere))                   # effet de l'ordre</code></pre></div>
+        <ol class="sub">
+          <li>Sans préférence, chaque consommateur choisit la recette standard avec la probabilité \(\tfrac12\). \(H_0 : p = \tfrac12\) (pas de préférence) ; \(H_1 : p \neq \tfrac12\) (une recette est préférée). Le test est <strong>bilatéral</strong> : avant l'étude, rien ne permettait de dire dans quel sens irait une éventuelle préférence (moins de sucre peut plaire ou déplaire), et les deux sens intéressent la coopérative. C'est la différence essentielle avec un test discriminatif, où seul le sens « mieux que le hasard » a un sens.</li>
+          <li>33 consommateurs sur 60 (55 %) préfèrent la recette standard, 27 (45 %) la recette allégée. <code>binom.test</code> donne p-value \(\approx \mathbf{0{,}52}\) et un intervalle de confiance à 95 % \([0{,}416\,;0{,}679]\) qui contient \(\tfrac12\). On ne rejette pas \(H_0\) : <strong>aucune préférence n'est démontrée</strong>.</li>
+          <li>En unilatéral (<code>"greater"</code>), la p-value serait divisée par deux environ : 0,26. La conclusion ne change pas ici, mais le choix unilatéral serait de toute façon injustifié : on ne peut pas décider du sens du test <em>après</em> avoir vu que la recette standard l'emportait légèrement.</li>
+          <li>Préférences selon l'ordre de dégustation :
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th>Ordre</th><th>préfère Allege</th><th>préfère Standard</th><th>Total</th></tr></thead>
+              <tbody>
+                <tr><td>Allege-Standard</td><td>14</td><td>16</td><td>30</td></tr>
+                <tr><td>Standard-Allege</td><td>13</td><td>17</td><td>30</td></tr>
+              </tbody>
+            </table></div>
+            Les répartitions sont presque identiques ; le test de Fisher donne p-value = 1. L'ordre de dégustation n'a pas influencé les préférences.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Absence de preuve ou preuve d'absence ?</span>
+        <div class="rcode"><pre><code>cc &lt;- 36:40
+data.frame(c = cc, p_value = 2 * (1 - pbinom(cc - 1, 60, 1/2)))</code></pre></div>
+        <p>\(2\,\mathbb{P}(X \ge 38) \approx 0{,}052\) et \(2\,\mathbb{P}(X \ge 39) \approx 0{,}027\) : il aurait fallu qu'<strong>au moins 39 consommateurs sur 60</strong> (65 %) choisissent la même recette (ou au plus 21) pour conclure à une préférence.</p>
+        <figure class="svgfig"><svg viewBox="0 0 440 110" role="img" aria-label="Zones de décision du test de préférence"><line x1="20" y1="50" x2="420" y2="50" stroke="var(--muted)"/><line x1="20.0" y1="47" x2="20.0" y2="53" stroke="var(--muted)"/><text x="20.0" y="65" font-size="8.5" fill="var(--muted)" text-anchor="middle">0</text><line x1="160.0" y1="47" x2="160.0" y2="53" stroke="var(--muted)"/><text x="160.0" y="65" font-size="8.5" fill="var(--muted)" text-anchor="middle">21</text><line x1="220.0" y1="47" x2="220.0" y2="53" stroke="var(--muted)"/><text x="220.0" y="65" font-size="8.5" fill="var(--muted)" text-anchor="middle">30</text><line x1="280.0" y1="47" x2="280.0" y2="53" stroke="var(--muted)"/><text x="280.0" y="65" font-size="8.5" fill="var(--muted)" text-anchor="middle">39</text><line x1="420.0" y1="47" x2="420.0" y2="53" stroke="var(--muted)"/><text x="420.0" y="65" font-size="8.5" fill="var(--muted)" text-anchor="middle">60</text><rect x="20.0" y="36" width="140.0" height="28" fill="#c0392b" fill-opacity=".10"/><rect x="280.0" y="36" width="140.0" height="28" fill="#c0392b" fill-opacity=".10"/><text x="90.0" y="30" font-size="8.5" fill="#c0392b" text-anchor="middle">préférence « Allégé »</text><text x="220.0" y="30" font-size="8.5" fill="var(--muted)" text-anchor="middle">pas de conclusion</text><text x="350.0" y="30" font-size="8.5" fill="#c0392b" text-anchor="middle">préférence « Standard »</text><line x1="240.0" y1="88" x2="240.0" y2="50" stroke="#c0392b" stroke-width="1.5"/><circle cx="240.0" cy="50" r="3.5" fill="#c0392b"/><text x="240.0" y="84.0" font-size="8.5" fill="#c0392b" text-anchor="middle">observé : 33</text></svg><figcaption>Nombre de consommateurs (sur 60) qui choisissent la recette standard : zones de décision au risque 5 %.</figcaption></figure>
+        <p>Le résultat <strong>ne prouve pas</strong> l'absence de préférence : « ne pas rejeter \(H_0\) » signifie seulement que les données ne permettent pas de la mettre en évidence. Avec 60 consommateurs, seule une préférence marquée (au moins 65/35 %) pouvait être détectée. Si, en réalité, 55 % des consommateurs préféraient la recette standard (c'est d'ailleurs la valeur utilisée pour simuler les données), ce test n'aurait que 8 % de chances de le montrer : il manque de <strong>puissance</strong>. Pour trancher plus finement, il faudrait beaucoup plus de consommateurs (de l'ordre de 800 pour détecter un écart 55/45 avec une bonne probabilité), ou une mesure plus riche que le choix forcé : une note d'appréciation sur une échelle hédonique (de « je n'aime pas du tout » à « j'aime beaucoup »), analysée par une comparaison de moyennes.</p>
+      </li>
+
+      <li><span class="qt">Note pour la coopérative.</span>
+        <div class="lecture"><span class="lab">Exemple de note</span>
+          <p><strong>La réduction de sucre se sent.</strong> Sur 48 consommateurs soumis à un test duo-trio, 32 ont reconnu le nectar témoin, alors que le hasard en aurait donné 24 en moyenne : la différence est significative au risque de 5 % (p-value = 0,015). Elle reste modérée (\(d' \approx 1{,}5\) ; environ un consommateur sur trois la perçoit vraiment), mais elle est très nette chez les consommateurs réguliers (20 sur 24), alors que les consommateurs occasionnels ne la perçoivent pas.</p>
+          <p><strong>Elle ne semble pas gêner.</strong> Sur 60 autres consommateurs, 33 préfèrent la recette standard et 27 la recette allégée : l'écart n'est pas significatif (p-value = 0,52), et l'ordre de dégustation n'a joué aucun rôle.</p>
+          <p><strong>Proposition.</strong> Le passage à la recette allégée paraît possible : la différence est perçue, mais aucun rejet n'apparaît. Comme les clients réguliers la remarqueront, il est conseillé de l'annoncer (« 25 % de sucre en moins »), ce qui peut devenir un argument de vente auprès des parents et des cantines.</p>
+          <p><strong>Limites.</strong> Le test de préférence, avec 60 consommateurs, ne pouvait détecter qu'une préférence marquée : une légère préférence pour la recette standard n'est pas exclue. Les consommateurs ont été recrutés en une seule séance, sur un seul lot de nectar, et les données sont simulées pour le TD. Avant un lancement à grande échelle, un test hédonique (notes d'appréciation) auprès d'un plus grand nombre de clients réguliers, et notamment d'enfants, serait utile.</p>
+        </div>
+      </li>
+    </ol>
+
+    <!-- ============================================================ -->
+    <h2 id="ex3">Exercice 3 — amertume du café : intensité et classement</h2>
+    <div class="mode"><span class="lab">Comment lire cette correction</span>
+      <ul>
+        <li>Chaque réponse suit le même fil : <strong>ce que R affiche</strong>, <strong>ce qu'on y lit</strong>, puis <strong>la conclusion pour la coopérative</strong>.</li>
+        <li>Les figures dessinées ici reprennent les sorties de R, avec les mêmes valeurs.</li>
+      </ul>
+    </div>
+
+    <p class="part">Partie A — le test d'intensité (notes)</p>
+    <ol class="qs">
+      <li><span class="qt">Importer et vérifier le plan.</span>
+        <p>Une ligne est <strong>une note</strong> : celle qu'un juge donne à un café (12 juges × 3 cafés = 36 lignes). Le tableau croisé ne contient que des 1 : chaque juge a noté chaque café exactement une fois. C'est un <strong>plan en blocs complets</strong> : chaque juge forme un bloc dans lequel les trois cafés sont comparés. Comme tous les juges goûtent tous les cafés, les différences entre juges (un juge sévère, un juge généreux) touchent les trois cafés de la même façon : on pourra les retirer de l'analyse pour comparer les cafés « à juge égal ».</p>
+      </li>
+
+      <li><span class="qt">Décrire les notes.</span>
+        <ol class="sub">
+          <li>
+            <div class="rcode"><pre><code>round(tapply(int$Amertume, int$Torrefaction, mean), 2)
+round(tapply(int$Amertume, int$Torrefaction, sd), 2)
+boxplot(Amertume ~ Torrefaction, data = int, ylab = "note d'amertume")</code></pre></div>
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th></th><th>Claire</th><th>Moyenne</th><th>Foncee</th></tr></thead>
+              <tbody>
+                <tr><td>Moyenne</td><td>3,25</td><td>4,25</td><td>6,71</td></tr>
+                <tr><td>Écart-type</td><td>1,12</td><td>1,16</td><td>1,47</td></tr>
+              </tbody>
+            </table></div>
+            L'amertume moyenne augmente avec la torréfaction : +1 point de la claire à la moyenne, +2,5 points de la moyenne à la foncée. Les écarts-types (plus d'un point) sont du même ordre que l'écart claire-moyenne : les boîtes de ces deux cafés se chevauchent nettement.</li>
+          <li>Le profil des juges (redessiné ci-dessous, J05 et J12 en couleur) :
+            <figure class="svgfig"><svg viewBox="0 0 420 230" role="img" aria-label="Profil des juges"><line x1="40" y1="14" x2="40" y2="200" stroke="var(--muted)"/><line x1="40" y1="200" x2="360" y2="200" stroke="var(--muted)"/><text x="34" y="203.0" font-size="8.5" fill="var(--muted)" text-anchor="end">0</text><line x1="40" y1="200.0" x2="360" y2="200.0" stroke="var(--line)" stroke-dasharray="2 3"/><text x="34" y="165.8" font-size="8.5" fill="var(--muted)" text-anchor="end">2</text><line x1="40" y1="162.8" x2="360" y2="162.8" stroke="var(--line)" stroke-dasharray="2 3"/><text x="34" y="128.6" font-size="8.5" fill="var(--muted)" text-anchor="end">4</text><line x1="40" y1="125.6" x2="360" y2="125.6" stroke="var(--line)" stroke-dasharray="2 3"/><text x="34" y="91.4" font-size="8.5" fill="var(--muted)" text-anchor="end">6</text><line x1="40" y1="88.4" x2="360" y2="88.4" stroke="var(--line)" stroke-dasharray="2 3"/><text x="34" y="54.2" font-size="8.5" fill="var(--muted)" text-anchor="end">8</text><line x1="40" y1="51.2" x2="360" y2="51.2" stroke="var(--line)" stroke-dasharray="2 3"/><text x="34" y="17.0" font-size="8.5" fill="var(--muted)" text-anchor="end">10</text><line x1="40" y1="14.0" x2="360" y2="14.0" stroke="var(--line)" stroke-dasharray="2 3"/><text x="40.0" y="216" font-size="8.5" fill="var(--muted)" text-anchor="middle">Claire</text><text x="200.0" y="216" font-size="8.5" fill="var(--muted)" text-anchor="middle">Moyenne</text><text x="360.0" y="216" font-size="8.5" fill="var(--muted)" text-anchor="middle">Foncée</text><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,172.1 200.0,125.6 360.0,88.4"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,125.6 200.0,116.3 360.0,97.7"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,172.1 200.0,153.5 360.0,107.0"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,125.6 200.0,116.3 360.0,41.9"/><polyline fill="none" stroke="#c0392b" stroke-width="2.2" stroke-opacity="1" points="40.0,116.3 200.0,88.4 360.0,51.2"/><text x="366.0" y="54.2" font-size="9" fill="#c0392b">J05</text><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,134.9 200.0,116.3 360.0,79.1"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,125.6 200.0,134.9 360.0,60.5"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,144.2 200.0,125.6 360.0,79.1"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,125.6 200.0,107.0 360.0,88.4"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,125.6 200.0,97.7 360.0,23.3"/><polyline fill="none" stroke="var(--muted)" stroke-width="1" stroke-opacity=".55" points="40.0,134.9 200.0,107.0 360.0,69.8"/><polyline fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-opacity="1" points="40.0,172.1 200.0,162.8 360.0,116.3"/><text x="366.0" y="119.3" font-size="9" fill="var(--accent)">J12</text><text x="12" y="107.0" font-size="8.5" fill="var(--muted)" transform="rotate(-90 12 107.0)" text-anchor="middle">note d'amertume</text></svg><figcaption>Profil des 12 juges : une ligne par juge.</figcaption></figure>
+            Presque toutes les lignes montent : les juges <strong>classent les cafés dans le même ordre</strong> (seul J07 note la moyenne un peu sous la claire). En revanche, elles sont à des <strong>hauteurs très différentes</strong> : les notes moyennes des juges vont de 2,67 (J12) à 6,33 (J10). J05 et J12 ont des profils presque parallèles, mais J05 note toujours environ 3,5 points plus haut : il utilise le haut de l'échelle, J12 le bas. C'est un <strong>effet juge</strong>, classique en analyse sensorielle.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Une première analyse de variance, sans le juge.</span>
+        <p>L'ANOVA à un facteur donne \(F = 24{,}0\) et p-value \(\approx 3{,}7 \times 10^{-7}\) : l'effet de la torréfaction est très significatif. Le test de Tukey donne :</p>
+        <div class="table-wrap"><table class="center">
+          <thead><tr><th>Paire</th><th>Écart des moyennes</th><th>p adj</th></tr></thead>
+          <tbody>
+            <tr><td>Moyenne-Claire</td><td>1,00</td><td class="bn">0,142</td></tr>
+            <tr><td>Foncee-Claire</td><td>3,46</td><td class="b">&lt; 0,001</td></tr>
+            <tr><td>Foncee-Moyenne</td><td>2,46</td><td class="b">&lt; 0,001</td></tr>
+          </tbody>
+        </table></div>
+        <p>Avec ce modèle, la torréfaction foncée est plus amère que les deux autres, mais l'écart d'un point entre la claire et la moyenne n'est <strong>pas significatif</strong> (0,142 &gt; 0,05).</p>
+      </li>
+
+      <li><span class="qt">L'analyse de variance à deux facteurs : torréfaction et juge.</span>
+        <ol class="sub">
+          <li>L'effet juge est très significatif (\(F = 8{,}12\), p-value \(\approx 1{,}8 \times 10^{-5}\)). Ce n'est pas un défaut grave : les juges ne notent pas au même <em>niveau</em>, mais ils classent les cafés dans le même <em>ordre</em> (question 2). Ce serait plus gênant s'ils n'étaient pas d'accord sur l'ordre (on parlerait alors d'interaction juge × produit). Un entraînement à l'échelle (avec des références) réduirait cet effet.</li>
+          <li>Les deux tableaux d'ANOVA, côte à côte :
+            <div class="table-wrap"><table class="center">
+              <thead>
+                <tr><th rowspan="2">Source</th><th colspan="3">Sans le juge (<code>mod1</code>)</th><th colspan="3">Avec le juge (<code>mod2</code>)</th></tr>
+                <tr><th>ddl</th><th>SC</th><th>F</th><th>ddl</th><th>SC</th><th>F</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Torréfaction</td><td>2</td><td>76,0</td><td>24,0</td><td>2</td><td>76,0</td><td class="b">81,0</td></tr>
+                <tr><td>Juge</td><td></td><td></td><td></td><td>11</td><td>41,9</td><td>8,1</td></tr>
+                <tr><td>Résidus</td><td>33</td><td>52,2</td><td></td><td>22</td><td class="b">10,3</td><td></td></tr>
+                <tr><td>Total</td><td>35</td><td>128,2</td><td></td><td>35</td><td>128,2</td><td></td></tr>
+              </tbody>
+            </table></div>
+            La somme des carrés de la torréfaction <strong>ne change pas</strong> (76,0). Celle des résidus passe de 52,2 à 10,3 : les 41,9 manquants sont la variabilité due aux juges, qui était auparavant comptée comme de l'« erreur ». Le carré moyen résiduel chute (de 1,58 à 0,47), donc le \(F\) de la torréfaction passe de 24 à 81 : l'analyse devient beaucoup plus sensible.</li>
+          <li>Pour <code>Moyenne-Claire</code>, la p-value de Tukey passe de 0,142 à <strong>0,005</strong> : l'écart d'un point devient significatif. L'écart estimé est le même (1,00), mais on le compare maintenant à une erreur bien plus petite. Le modèle avec le juge est le bon, car il <strong>correspond au plan d'expérience</strong> : chaque juge a noté les trois cafés, on compare donc les cafés à l'intérieur de chaque juge. Oublier le juge revient à traiter 36 notes indépendantes, alors que les trois notes d'un même juge se ressemblent ; on perd alors une grande partie de la puissance du test.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Vérifier les conditions d'application.</span>
+        <p>Shapiro-Wilk sur les résidus : p-value \(\approx 0{,}38\), on ne rejette pas la normalité, et les points du QQ-plot suivent la droite. Bartlett : p-value \(\approx 0{,}61\), on ne rejette pas l'égalité des variances. Les conditions sont raisonnablement satisfaites (avec 12 juges, ces tests ont toutefois peu de puissance : ils détectent surtout les écarts grossiers).</p>
+        <div class="lecture"><span class="lab">Conclusion de la partie A</span><p>Pour des dégustateurs entraînés, l'amertume augmente significativement à chaque palier de torréfaction (ANOVA à deux facteurs, Tukey au risque de 5 %) : de 3,25 en moyenne pour la claire à 4,25 pour la moyenne et 6,71 pour la foncée. Passer de la torréfaction foncée à la moyenne réduit l'amertume d'environ 2,5 points sur 10.</p></div>
+      </li>
+    </ol>
+
+    <p class="part">Partie B — le test de classement (rangs)</p>
+    <ol class="qs" style="counter-reset:q 5">
+      <li><span class="qt">Importer et calculer les sommes de rangs.</span>
+        <div class="rcode"><pre><code>cla &lt;- as.data.frame(read_excel("data_raw/data_stat-0138.xlsx", sheet = "classement"))
+rangs &lt;- as.matrix(cla[, 2:5])
+table(rowSums(rangs))   # toutes les lignes doivent valoir 10
+colSums(rangs)</code></pre></div>
+        <ol class="sub">
+          <li>Les 30 lignes ont une somme égale à \(10 = 1+2+3+4\) : chaque consommateur a bien utilisé chaque rang une fois (pas d'ex aequo, pas d'oubli).</li>
+          <li>Sommes de rangs et répartition des rangs :
+            <div class="table-wrap"><table class="center">
+              <thead><tr><th></th><th>Claire</th><th>Moyenne</th><th>Foncee</th><th>Tres_foncee</th></tr></thead>
+              <tbody>
+                <tr><td>classé 1<sup>er</sup> (le moins amer)</td><td class="b">26</td><td>2</td><td>1</td><td>1</td></tr>
+                <tr><td>classé 2<sup>e</sup></td><td>3</td><td>18</td><td>5</td><td>4</td></tr>
+                <tr><td>classé 3<sup>e</sup></td><td>1</td><td>7</td><td>16</td><td>6</td></tr>
+                <tr><td>classé 4<sup>e</sup> (le plus amer)</td><td>0</td><td>3</td><td>8</td><td>19</td></tr>
+                <tr><td>Somme des rangs \(R_j\)</td><td class="b">35</td><td>71</td><td>91</td><td>103</td></tr>
+                <tr><td>Rang moyen</td><td>1,17</td><td>2,37</td><td>3,03</td><td>3,43</td></tr>
+              </tbody>
+            </table></div>
+            Si les consommateurs classaient au hasard, chaque café aurait un rang moyen de \(\tfrac{k+1}{2} = 2{,}5\), donc une somme de rangs de \(30 \times 2{,}5 = 75\) (on vérifie que \(35 + 71 + 91 + 103 = 300 = 4 \times 75\)). La torréfaction <strong>claire</strong> est de loin la moins amère : 26 consommateurs sur 30 la classent en premier.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Le test de Friedman.</span>
+        <div class="rcode"><pre><code>n &lt;- 30; k &lt;- 4; R &lt;- colSums(rangs)
+Fr &lt;- 12 / (n * k * (k + 1)) * sum(R^2) - 3 * n * (k + 1)
+Fr                           # 53.12
+1 - pchisq(Fr, df = k - 1)   # p-value</code></pre></div>
+        <ol class="sub">
+          <li>\(\sum R_j^2 = 35^2 + 71^2 + 91^2 + 103^2 = 27\,956\), donc
+            \[ F_r = \frac{12}{30 \times 4 \times 5} \times 27\,956 - 3 \times 30 \times 5 = 559{,}12 - 450 = 53{,}12, \]
+            comme <code>friedman.test</code> (<code>Friedman chi-squared = 53.12, df = 3</code>). La p-value vaut \(\mathbb{P}(\chi^2_3 \ge 53{,}12) \approx 1{,}7 \times 10^{-11}\).</li>
+          <li>On rejette très nettement \(H_0\) : les classements ne sont pas dus au hasard, au moins un café est perçu comme plus ou moins amer que les autres.</li>
+        </ol>
+      </li>
+
+      <li><span class="qt">Quels cafés se distinguent ?</span>
+        <p>\(\mathrm{PPDS} = 3{,}633 \times \sqrt{\dfrac{30 \times 4 \times 5}{12}} = 3{,}633 \times \sqrt{50} \approx \mathbf{25{,}7}\). Écarts entre sommes de rangs :</p>
+        <div class="table-wrap"><table class="center">
+          <thead><tr><th>Paire</th><th>\(|R_i - R_j|\)</th><th>&gt; 25,7 ?</th><th>Conclusion</th></tr></thead>
+          <tbody>
+            <tr><td>Claire – Moyenne</td><td>36</td><td>oui</td><td class="b">différents</td></tr>
+            <tr><td>Claire – Foncée</td><td>56</td><td>oui</td><td class="b">différents</td></tr>
+            <tr><td>Claire – Très foncée</td><td>68</td><td>oui</td><td class="b">différents</td></tr>
+            <tr><td>Moyenne – Foncée</td><td>20</td><td>non</td><td>non distingués</td></tr>
+            <tr><td>Moyenne – Très foncée</td><td>32</td><td>oui</td><td class="b">différents</td></tr>
+            <tr><td>Foncée – Très foncée</td><td>12</td><td>non</td><td>non distingués</td></tr>
+          </tbody>
+        </table></div>
+        <figure class="svgfig"><svg viewBox="0 0 440 190" role="img" aria-label="Sommes de rangs et PPDS"><line x1="90.0" y1="142" x2="410.0" y2="142" stroke="var(--muted)"/><text x="90.0" y="154" font-size="8.5" fill="var(--muted)" text-anchor="middle">0</text><text x="162.7" y="154" font-size="8.5" fill="var(--muted)" text-anchor="middle">25</text><text x="235.5" y="154" font-size="8.5" fill="var(--muted)" text-anchor="middle">50</text><text x="308.2" y="154" font-size="8.5" fill="var(--muted)" text-anchor="middle">75</text><text x="380.9" y="154" font-size="8.5" fill="var(--muted)" text-anchor="middle">100</text><line x1="308.2" y1="26" x2="308.2" y2="142" stroke="var(--accent)" stroke-dasharray="4 3"/><text x="308.2" y="166" font-size="8.5" fill="var(--accent)" text-anchor="middle">hasard : 75</text><text x="82" y="43" font-size="9" fill="var(--ink)" text-anchor="end">Claire</text><rect x="90.0" y="33" width="101.8" height="14" fill="var(--accent-soft)" stroke="var(--line)"/><text x="195.8" y="44" font-size="9" fill="var(--ink)">35  <tspan fill="#c0392b" font-weight="700">a</tspan></text><text x="82" y="71" font-size="9" fill="var(--ink)" text-anchor="end">Moyenne</text><rect x="90.0" y="61" width="206.5" height="14" fill="var(--accent-soft)" stroke="var(--line)"/><text x="300.5" y="72" font-size="9" fill="var(--ink)">71  <tspan fill="#c0392b" font-weight="700">b</tspan></text><text x="82" y="99" font-size="9" fill="var(--ink)" text-anchor="end">Foncée</text><rect x="90.0" y="89" width="264.7" height="14" fill="var(--accent-soft)" stroke="var(--line)"/><text x="358.7" y="100" font-size="9" fill="var(--ink)">91  <tspan fill="#c0392b" font-weight="700">bc</tspan></text><text x="82" y="127" font-size="9" fill="var(--ink)" text-anchor="end">Très foncée</text><rect x="90.0" y="117" width="299.6" height="14" fill="var(--accent-soft)" stroke="var(--line)"/><text x="393.6" y="128" font-size="9" fill="var(--ink)">103  <tspan fill="#c0392b" font-weight="700">c</tspan></text><line x1="90.0" y1="18" x2="164.8" y2="18" stroke="#c0392b" stroke-width="2"/><text x="168.5" y="21" font-size="8.5" fill="#c0392b">longueur de la PPDS = 25,7</text><text x="250.0" y="186" font-size="8.5" fill="var(--muted)" text-anchor="middle">somme des rangs (rang 1 = le moins amer)</text></svg><figcaption>Sommes de rangs et lettres de groupes ; la barre rouge donne la longueur de la PPDS.</figcaption></figure>
+        <p>Résumé par lettres : <strong>Claire (a) &lt; Moyenne (b), Foncée (bc), Très foncée (c)</strong>. La claire se distingue de toutes les autres ; la moyenne se distingue de la très foncée ; mais les consommateurs ne distinguent significativement ni la moyenne de la foncée, ni la foncée de la très foncée.</p>
+      </li>
+
+      <li><span class="qt">Notes ou rangs ? Synthèse pour la coopérative.</span>
+        <ol class="sub">
+          <li>Pour les juges entraînés, la torréfaction moyenne est nettement moins amère que la foncée (2,5 points d'écart, Tukey très significatif). Pour les consommateurs, l'écart entre ces deux cafés (20 points de somme de rangs) n'atteint pas la PPDS. Plusieurs explications se cumulent :
+            <ul>
+              <li><strong>ce ne sont pas les mêmes personnes</strong> : des dégustateurs entraînés perçoivent mieux l'amertume que des consommateurs sans formation ;</li>
+              <li><strong>un rang perd l'information de distance</strong> : « plus amer » compte pareil, que l'écart soit énorme ou minuscule ;</li>
+              <li>avec <strong>quatre cafés</strong>, la tâche est plus difficile pour le consommateur, et la PPDS tient compte de six comparaisons deux à deux : elle est d'autant plus exigeante que les produits sont nombreux ;</li>
+              <li>le test de Friedman et la PPDS sont <strong>non paramétriques</strong>, donc un peu moins puissants que l'ANOVA quand ses conditions sont réunies.</li>
+            </ul></li>
+          <li>
+            <div class="table-wrap"><table>
+              <thead><tr><th></th><th>Avantages</th><th>Inconvénients</th></tr></thead>
+              <tbody>
+                <tr><td>Notation sur échelle</td><td>mesure de <em>combien</em> les produits diffèrent ; analyse fine (ANOVA, Tukey) ; produits présentables un par un</td><td>demande des juges entraînés et une échelle maîtrisée ; effet juge, tendance à éviter les extrémités de l'échelle</td></tr>
+                <tr><td>Classement</td><td>très simple, utilisable avec des consommateurs ; pas de problème d'échelle ni de juge « sévère »</td><td>perte de la distance entre produits ; produits à présenter tous ensemble (fatigue au-delà de 5 ou 6) ; moins puissant</td></tr>
+              </tbody>
+            </table></div></li>
+          <li>
+            <div class="lecture"><span class="lab">Note pour la coopérative</span><p>Les deux tests confirment que l'amertume augmente avec la torréfaction. Pour des dégustateurs entraînés, passer de la torréfaction foncée (actuelle) à la torréfaction moyenne réduit l'amertume d'environ 2,5 points sur 10. Mais les consommateurs, eux, ne distinguent pas clairement ces deux cafés ; seule la torréfaction claire est perçue par presque tous comme nettement moins amère. Si l'objectif est que les clients <em>remarquent</em> un café moins amer, la torréfaction claire est la plus sûre ; la moyenne est un compromis plus discret. Ces tests mesurent l'amertume, pas le plaisir : un café moins amer n'est pas forcément préféré (une torréfaction claire développe moins d'arômes grillés). Avant de décider, il faut un test hédonique auprès des clients des marchés de Bafoussam et de Douala (notes d'appréciation de la claire, de la moyenne et de la foncée).</p><p><strong>Limites :</strong> un seul lot de café, une seule séance par test, des données simulées pour le TD.</p></div></li>
+        </ol>
+        <div class="mode"><span class="lab">Dans les coulisses : comment les données ont été simulées</span>
+          <p>Le script <code>simulation_data_stat-0138.R</code> a fixé de « vraies » amertumes moyennes (3,2 ; 4,4 ; 6,6), ajouté à chaque juge un décalage tiré au hasard (écart-type 1,1 point : c'est l'effet juge) et une erreur de mesure (écart-type 0,9). Pour le classement, chaque consommateur perçoit les quatre cafés avec des intensités 1 ; 2 ; 3 ; 3,35 brouillées par une erreur d'écart-type 0,9, puis les range : les deux torréfactions les plus fortes sont donc volontairement proches.</p>
+        </div>
+      </li>
+    </ol>
+
+    <p class="end">Mise en forme par Antoine Géré.</p>
+  </main>
+</div>
+<script src="../../../assets/app.js"></script>
+</body>
+</html>
