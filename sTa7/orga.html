@@ -30,6 +30,11 @@
       <a class="sub" href="#script-r">Script R</a>
       <a class="sub" href="#quarto">Document Quarto</a>
       <a class="sub" href="#aide">Obtenir de l'aide</a>
+      <a href="#ia-locale">IA locale pour R</a>
+      <a class="sub" href="#ia-ollama">Installer Ollama</a>
+      <a class="sub" href="#ia-console">Depuis la console</a>
+      <a class="sub" href="#ia-script">Dans un script</a>
+      <a class="sub" href="#ia-reflexes">Bons réflexes</a>
     </nav>
     <div class="side-contact">
       <a href="mailto:a.gere@istom.fr">a.gere@istom.fr</a><br>
@@ -172,6 +177,63 @@ summary(iris)    # résumé</code></pre>
     <p><strong>Guides détaillés</strong> — les <strong>vignettes</strong> sont des tutoriels écrits par les auteurs de packages : <code>vignette()</code> les liste et <code>browseVignettes("dplyr")</code> ouvre celles d'un package.</p>
 
     <div class="callout"><span class="ctitle">En pratique</span>Face à une erreur, <strong>lisez d'abord le message</strong> : il en indique souvent la cause. Si vous devez demander en ligne (documentation officielle, Stack Overflow, communauté Posit, assistant IA), joignez un <strong>exemple reproductible</strong> minimal — quelques lignes, avec un jeu de données intégré comme <code>iris</code> ou <code>mtcars</code> et le message d'erreur : réduire ainsi le problème suffit souvent à le résoudre.</div>
+
+    <h2 id="ia-locale">IA locale pour coder en R</h2>
+    <p>Une IA <strong>locale</strong> tourne directement sur votre ordinateur : elle est gratuite, sans compte, utilisable hors connexion, et vos données ne quittent pas votre machine. En contrepartie, elle est moins performante que les grands modèles en ligne. On utilise ici <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>, qui télécharge et fait tourner les modèles, et deux packages R pour lui parler depuis RStudio.</p>
+    <div class="callout"><span class="ctitle">Matériel</span>Prévoyez 8 Go de mémoire vive au minimum (16 Go pour être à l'aise) et une dizaine de Go libres sur le disque. Sans carte graphique, cela fonctionne aussi, mais les réponses sont plus lentes.</div>
+
+    <h3 id="ia-ollama">Installer Ollama et un modèle</h3>
+    <ol>
+      <li><strong>Installez Ollama</strong> depuis <a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a>, puis lancez-le : il reste ouvert en arrière-plan.</li>
+      <li><strong>Téléchargez un modèle spécialisé en code.</strong> Dans RStudio, ouvrez l'onglet <strong>Terminal</strong> (à côté de la Console) et tapez :
+        <pre><code>ollama pull qwen2.5-coder:3b</code></pre></li>
+      <li><strong>Vérifiez</strong> que le modèle apparaît bien dans la liste :
+        <pre><code>ollama list</code></pre></li>
+    </ol>
+    <p>Choisissez la taille du modèle selon votre mémoire vive. Plus il est gros, meilleures sont les réponses, mais plus il est lent.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Modèle</th><th>Téléchargement</th><th>Mémoire vive conseillée</th></tr></thead>
+      <tbody>
+        <tr><td><code>qwen2.5-coder:1.5b</code></td><td>environ 1 Go</td><td>moins de 8 Go, pour essayer</td></tr>
+        <tr><td><code>qwen2.5-coder:3b</code></td><td>environ 2 Go</td><td>8 Go</td></tr>
+        <tr><td><code>qwen2.5-coder:7b</code></td><td>environ 5 Go</td><td>16 Go</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 id="ia-console">Poser une question depuis R</h3>
+    <p>Le package <code>ellmer</code> permet de discuter avec le modèle dans la console. Installez-le une seule fois :</p>
+    <pre><code>install.packages("ellmer")</code></pre>
+    <p>Puis, à chaque session :</p>
+    <pre><code>library(ellmer)
+
+ia &lt;- chat_ollama(model = "qwen2.5-coder:3b")
+
+ia$chat("Avec ggplot2, trace un boxplot de weight selon group,
+         à partir du tableau PlantGrowth.")</code></pre>
+    <p>La réponse s'affiche dans la console : copiez le code dans votre script, puis exécutez-le. Le modèle garde le fil de la discussion, vous pouvez donc enchaîner :</p>
+    <pre><code>ia$chat("Ajoute un titre et des noms d'axes en français.")</code></pre>
+    <p>Pour comprendre un message d'erreur, collez-le avec le code qui l'a produit. Pour repartir de zéro, relancez la ligne <code>ia &lt;- chat_ollama(...)</code>.</p>
+
+    <h3 id="ia-script">Écrire du code directement dans un script</h3>
+    <p>Le package <code>gander</code> ajoute à RStudio un assistant qui écrit dans votre script. Il transmet au modèle votre script et un aperçu des tableaux que vous mentionnez : il connaît donc les vrais noms de colonnes.</p>
+    <ol>
+      <li><strong>Installez-le</strong> une seule fois :
+        <pre><code>install.packages("gander")</code></pre></li>
+      <li><strong>Indiquez-lui votre modèle</strong>, à chaque session :
+        <pre><code>options(gander.chat = ellmer::chat_ollama(model = "qwen2.5-coder:3b"))</code></pre></li>
+      <li><strong>Créez un raccourci clavier</strong> : <code>Tools &gt; Modify Keyboard Shortcuts…</code>, cherchez « gander », puis choisissez par exemple <code>Ctrl + Alt + G</code>. Sans raccourci, l'assistant se trouve aussi dans le menu <strong>Addins</strong>.</li>
+      <li><strong>Utilisez-le</strong> : dans un script, écrivez puis sélectionnez <code>PlantGrowth</code>, lancez l'assistant et tapez votre demande, par exemple « boxplot du poids selon le groupe ». Le code apparaît dans le script.</li>
+    </ol>
+
+    <h3 id="ia-reflexes">Les bons réflexes</h3>
+    <ul>
+      <li><strong>Soyez précis</strong> : donnez le nom du tableau, des colonnes et des packages à utiliser.</li>
+      <li><strong>Relisez et testez</strong> ligne par ligne. Un petit modèle se trompe souvent et peut inventer des fonctions : vérifiez avec <code>?nom_de_la_fonction</code>.</li>
+      <li><strong>Gardez la main sur l'analyse</strong> : le choix du test, ses conditions d'application et l'interprétation restent votre travail.</li>
+      <li><strong>Restez en local</strong> : Ollama propose aussi des modèles en ligne, dont le nom contient <code>cloud</code>. Avec eux, vos données partent sur un serveur.</li>
+    </ul>
+    <div class="callout"><span class="ctitle">Ça ne marche pas ?</span>Si R n'arrive pas à se connecter, vérifiez qu'Ollama est bien lancé. Si le modèle est introuvable, comparez son nom avec celui donné par <code>ollama list</code>. Si l'ordinateur rame, fermez le navigateur ou prenez un modèle plus petit.</div>
+    <p>Pour aller plus loin, notamment sur le coût écologique de l'IA : <a href="ia-r.html">Artificial Intelligence and coding in R</a> (en anglais).</p>
   </main>
 </div>
 <script src="../assets/app.js"></script>
